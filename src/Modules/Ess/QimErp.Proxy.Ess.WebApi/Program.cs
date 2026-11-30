@@ -1,0 +1,72 @@
+using Polly;
+
+var title = "QimERP Proxy Ess API";
+var version = "v1";
+var description = "QimErp.Proxy.Ess edge host for Self-service web. JWT-forwards to domain WebApis.";
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Host.AddQFaceLogging();
+builder.AddQimErpOpenTelemetryDefaults();
+
+var configuration = builder.Configuration;
+var assembly = Assembly.GetExecutingAssembly();
+
+builder.Services.AddOpenApi();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddServiceDiscovery();
+builder.Services.ConfigureHttpClientDefaults(http =>
+{
+    http.AddStandardResilienceHandler(options =>
+    {
+        var timeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:TimeoutSeconds", 90));
+        options.AttemptTimeout.Timeout = timeout;
+        options.TotalRequestTimeout.Timeout = timeout;
+        options.CircuitBreaker.SamplingDuration = timeout * 2;
+        var shouldRetry = options.Retry.ShouldHandle;
+        options.Retry.ShouldHandle = args => args.Context.GetRequestMessage()?.Method == HttpMethod.Get
+            ? shouldRetry(args)
+            : ValueTask.FromResult(false);
+    });
+    http.AddServiceDiscovery();
+});
+
+builder.Services.AddSwaggerDocumentation(assembly, title, version, description);
+builder.Services.AddProxyEssShared(configuration);
+builder.Services.AddProxyReadCache(configuration);
+builder.Services.AddCoreServices(configuration, assembly);
+builder.Services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
+
+var proxyUnusedServices = builder.Services
+    .Where(d => d.ServiceType.Namespace is { } ns &&
+                (ns.StartsWith("QimErp.Shared.Common.Services.Workflow", StringComparison.Ordinal) ||
+                 ns.StartsWith("QimErp.Shared.Common.Services.TenantActivity", StringComparison.Ordinal) ||
+                 ns.StartsWith("QimErp.Shared.Common.Services.Notifications", StringComparison.Ordinal) ||
+                 ns.StartsWith("QimErp.Shared.Common.Actors", StringComparison.Ordinal) ||
+                 ns.StartsWith("QFace.Sdk.ActorSystems", StringComparison.Ordinal) ||
+                 ns.StartsWith("QFace.Sdk.Temporal", StringComparison.Ordinal)))
+    .ToList();
+foreach (var descriptor in proxyUnusedServices)
+{
+    builder.Services.Remove(descriptor);
+}
+
+var app = builder.Build();
+
+app.UseSwaggerDocumentation(title, version);
+app.UseSerilogRequestLogging();
+app.UseAppSecurity(configuration);
+
+var essGroup = app.MapGroup("").RequireAuthorization();
+foreach (var moduleType in assembly.GetTypes()
+             .Where(t => !t.IsAbstract && !t.IsInterface && typeof(ICarterModule).IsAssignableFrom(t)))
+{
+    var module = (ICarterModule)Activator.CreateInstance(moduleType)!;
+    module.AddRoutes(essGroup);
+}
+
+app.Run();
+
+namespace QimErp.Proxy.Ess.WebApi
+{
+    public partial class Program;
+}
