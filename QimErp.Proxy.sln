@@ -1,4 +1,4 @@
-Microsoft Visual Studio Solution File, Format Version 12.00
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
@@ -7,6 +7,20 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QimErp.Proxy.Mobile.WebApi", "src\Modules\Mobile\QimErp.Proxy.Mobile.WebApi\QimErp.Proxy.Mobile.WebApi.csproj", "{A2222222-2222-2222-2222-222222222222}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QimErp.Proxy.Mobile.WebApi.Tests", "src\Modules\Mobile\QimErp.Proxy.Mobile.WebApi.Tests\QimErp.Proxy.Mobile.WebApi.Tests.csproj", "{A3333333-3333-3333-3333-333333333333}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{86ACA302-6A41-4348-A621-7D0CE1F3B906}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Shared", "Shared", "{A406A6B7-9394-43F0-9B04-A0E5C38636F6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QimErp.Proxy.Shared", "src\Shared\QimErp.Proxy.Shared\QimErp.Proxy.Shared.csproj", "{5783EF5B-DFDA-4BDF-A422-26587149EA70}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Modules", "Modules", "{12BE362D-30C4-425F-9775-DE0CC11C9D9C}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Ess", "Ess", "{92781FFE-0BC1-4A99-BE55-C72EE7775293}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QimErp.Proxy.Ess.WebApi", "src\Modules\Ess\QimErp.Proxy.Ess.WebApi\QimErp.Proxy.Ess.WebApi.csproj", "{046E68E5-F88E-437B-92A8-4162910CD3B6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QimErp.Proxy.Ess.WebApi.Tests", "src\Modules\Ess\QimErp.Proxy.Ess.WebApi.Tests\QimErp.Proxy.Ess.WebApi.Tests.csproj", "{875DD8AB-A046-4C52-98C6-B6B81DC345BD}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -26,5 +40,25 @@ Global
 		{A3333333-3333-3333-3333-333333333333}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A3333333-3333-3333-3333-333333333333}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A3333333-3333-3333-3333-333333333333}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5783EF5B-DFDA-4BDF-A422-26587149EA70}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5783EF5B-DFDA-4BDF-A422-26587149EA70}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5783EF5B-DFDA-4BDF-A422-26587149EA70}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5783EF5B-DFDA-4BDF-A422-26587149EA70}.Release|Any CPU.Build.0 = Release|Any CPU
+		{046E68E5-F88E-437B-92A8-4162910CD3B6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{046E68E5-F88E-437B-92A8-4162910CD3B6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{046E68E5-F88E-437B-92A8-4162910CD3B6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{046E68E5-F88E-437B-92A8-4162910CD3B6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{875DD8AB-A046-4C52-98C6-B6B81DC345BD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{875DD8AB-A046-4C52-98C6-B6B81DC345BD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{875DD8AB-A046-4C52-98C6-B6B81DC345BD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{875DD8AB-A046-4C52-98C6-B6B81DC345BD}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A406A6B7-9394-43F0-9B04-A0E5C38636F6} = {86ACA302-6A41-4348-A621-7D0CE1F3B906}
+		{5783EF5B-DFDA-4BDF-A422-26587149EA70} = {A406A6B7-9394-43F0-9B04-A0E5C38636F6}
+		{12BE362D-30C4-425F-9775-DE0CC11C9D9C} = {86ACA302-6A41-4348-A621-7D0CE1F3B906}
+		{92781FFE-0BC1-4A99-BE55-C72EE7775293} = {12BE362D-30C4-425F-9775-DE0CC11C9D9C}
+		{046E68E5-F88E-437B-92A8-4162910CD3B6} = {92781FFE-0BC1-4A99-BE55-C72EE7775293}
+		{875DD8AB-A046-4C52-98C6-B6B81DC345BD} = {92781FFE-0BC1-4A99-BE55-C72EE7775293}
 	EndGlobalSection
 EndGlobal
