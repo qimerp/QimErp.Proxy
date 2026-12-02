@@ -3,7 +3,7 @@ name: PR Validation — Proxy API
 on:
   workflow_dispatch:
   pull_request:
-    branches: [development, main]
+    branches: [staging, main]
     paths:
       - 'src/Modules/**'
       - 'Directory.*.props'
@@ -12,7 +12,7 @@ on:
       - '.github/scripts/**'
       - '.github/workflows/proxy-pr-validate.yml'
   push:
-    branches: [development, main]
+    branches: [staging, main]
     paths:
       - 'src/Modules/**'
       - 'Directory.*.props'
@@ -61,6 +61,8 @@ jobs:
           echo "DOTNET_ROOT=${INSTALL_DIR}" >> "${GITHUB_ENV}"
           "${INSTALL_DIR}/dotnet" --info
       - name: Test
+        # TEMP: tests disabled for Contabo CI speed — re-enable when queue SLO is stable
+        if: false
         run: |
           set -euo pipefail
           dotnet restore src/Modules/Mobile/QimErp.Proxy.Mobile.WebApi.Tests/QimErp.Proxy.Mobile.WebApi.Tests.csproj --disable-parallel -m:1

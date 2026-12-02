@@ -1,0 +1,34 @@
+namespace QimErp.Proxy.Ess.WebApi.Tests.Architecture;
+
+public class EssAppsettingsSecretGuardTests
+{
+    [Fact]
+    public void Appsettings_does_not_commit_Jwt_Secret()
+    {
+        var path = FindSourceFile("appsettings.json", "QimErp.Proxy.Ess.WebApi");
+        path.Should().NotBeNull();
+        var content = File.ReadAllText(path!);
+        content.Should().NotContain("\"Secret\"");
+    }
+
+    private static string? FindSourceFile(string fileName, string projectFolder)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var project = dir.GetDirectories(projectFolder, SearchOption.AllDirectories)
+                .FirstOrDefault(d => !d.FullName.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                                  && !d.FullName.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                                  && !d.Name.EndsWith("Tests", StringComparison.Ordinal));
+            if (project is not null)
+            {
+                var match = project.GetFiles(fileName, SearchOption.AllDirectories).FirstOrDefault();
+                if (match is not null) return match.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        return null;
+    }
+}

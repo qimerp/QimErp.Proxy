@@ -1,0 +1,307 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace QimErp.Proxy.Shared.Http;
+
+public static partial class ForwardResponseSanitizer
+{
+    private static readonly HashSet<int> NullBodyStatuses = [204, 205, 304];
+
+    private static readonly Dictionary<string, string[]> DownloadExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["application/pdf"] = ["pdf"],
+        ["application/zip"] = ["zip"],
+        ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"] = ["xlsx"],
+        ["text/csv"] = ["csv"],
+        ["text/calendar"] = ["ics"],
+        ["image/png"] = ["png"],
+        ["image/jpeg"] = ["jpg", "jpeg"],
+        ["image/gif"] = ["gif"],
+        ["image/webp"] = ["webp"],
+        ["image/avif"] = ["avif"],
+        ["application/octet-stream"] = ["pdf", "csv", "xlsx", "zip", "png", "jpg", "ics"],
+    };
+
+    public static async Task WriteAsync(
+        HttpContext httpContext,
+        DownstreamForwardResult upstream,
+        CancellationToken cancellationToken)
+    {
+        var response = httpContext.Response;
+        ApplyPrivateHeaders(response);
+
+        if (upstream.StatusCode is >= 300 and < 400)
+        {
+            await WriteFailureAsync(response, 502, "The API returned an unexpected redirect.", cancellationToken);
+            return;
+        }
+
+        if (upstream.StatusCode >= 500)
+        {
+            await WriteFailureAsync(
+                response,
+                upstream.StatusCode,
+                "The service is temporarily unavailable.",
+                cancellationToken);
+            return;
+        }
+
+        if (NullBodyStatuses.Contains(upstream.StatusCode))
+        {
+            response.StatusCode = upstream.StatusCode;
+            return;
+        }
+
+        var type = upstream.ContentType?.Split(';')[0].Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(type))
+        {
+            if (upstream.StatusCode is >= 200 and < 300)
+            {
+                response.StatusCode = upstream.StatusCode;
+                return;
+            }
+
+            await WriteFailureAsync(
+                response,
+                upstream.StatusCode,
+                "The request could not be completed.",
+                cancellationToken);
+            return;
+        }
+
+        if (ScriptableType().IsMatch(type))
+        {
+            await WriteFailureAsync(response, 502, "The API returned an unsupported response.", cancellationToken);
+            return;
+        }
+
+        if (type is "application/json" || type.EndsWith("+json", StringComparison.Ordinal))
+        {
+            await WriteJsonAsync(response, upstream, cancellationToken);
+            return;
+        }
+
+        if (DownloadExtensions.ContainsKey(type) && upstream.StatusCode is >= 200 and < 300)
+        {
+            await WriteBinaryAsync(response, upstream, type, cancellationToken);
+            return;
+        }
+
+        await WriteFailureAsync(
+            response,
+            upstream.StatusCode >= 400 ? upstream.StatusCode : 502,
+            "The API returned an unsupported response.",
+            cancellationToken);
+    }
+
+    public static JsonNode? SanitizeJson(JsonNode? node)
+    {
+        if (node is JsonArray array)
+        {
+            var sanitized = new JsonArray();
+            foreach (var item in array)
+            {
+                sanitized.Add(SanitizeJson(item?.DeepClone()));
+            }
+
+            return sanitized;
+        }
+
+        if (node is not JsonObject obj)
+        {
+            return node;
+        }
+
+        var result = new JsonObject();
+        foreach (var (key, value) in obj)
+        {
+            if (SensitiveKey().IsMatch(key))
+            {
+                continue;
+            }
+
+            result[key] = SanitizeJson(value?.DeepClone());
+        }
+
+        return result;
+    }
+
+    private static async Task WriteJsonAsync(
+        HttpResponse response,
+        DownstreamForwardResult upstream,
+        CancellationToken cancellationToken)
+    {
+        response.StatusCode = upstream.StatusCode;
+        if (upstream.RetryAfter is { } retryAfter && Digits().IsMatch(retryAfter))
+        {
+            response.Headers.RetryAfter = retryAfter;
+        }
+
+        try
+        {
+            using var reader = new StreamReader(upstream.Body, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: false);
+            var raw = await reader.ReadToEndAsync(cancellationToken);
+            var node = string.IsNullOrWhiteSpace(raw) ? null : JsonNode.Parse(raw);
+            var sanitized = SanitizeJson(node);
+            response.ContentType = "application/json";
+            await response.WriteAsync(sanitized?.ToJsonString() ?? "null", cancellationToken);
+        }
+        catch (JsonException)
+        {
+            await WriteFailureAsync(response, 502, "The API returned an invalid response.", cancellationToken);
+        }
+    }
+
+    private static async Task WriteBinaryAsync(
+        HttpResponse response,
+        DownstreamForwardResult upstream,
+        string type,
+        CancellationToken cancellationToken)
+    {
+        response.StatusCode = upstream.StatusCode;
+        response.ContentType = type;
+        response.Headers["Content-Disposition"] = AttachmentDisposition(upstream.ContentDisposition, type);
+
+        if (string.Equals(upstream.GetHeader("x-export-truncated"), "true", StringComparison.OrdinalIgnoreCase))
+        {
+            response.Headers["X-Export-Truncated"] = "true";
+        }
+
+        var rows = upstream.GetHeader("x-export-rows");
+        if (rows is not null && ExportRows().IsMatch(rows))
+        {
+            response.Headers["X-Export-Rows"] = rows;
+        }
+
+        await upstream.Body.CopyToAsync(response.Body, cancellationToken);
+    }
+
+    private static async Task WriteFailureAsync(
+        HttpResponse response,
+        int status,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        response.StatusCode = status;
+        response.ContentType = "application/json";
+        ApplyPrivateHeaders(response);
+        var payload = JsonSerializer.Serialize(new
+        {
+            isSuccess = false,
+            message,
+        });
+        await response.WriteAsync(payload, cancellationToken);
+    }
+
+    private static void ApplyPrivateHeaders(HttpResponse response)
+    {
+        response.Headers.CacheControl = "no-store";
+        response.Headers.Append("Vary", "Cookie");
+        response.Headers["X-Content-Type-Options"] = "nosniff";
+        response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+    }
+
+    private static string AttachmentDisposition(string? value, string type)
+    {
+        var name = DownloadName(DispositionFilename(value), type);
+        if (name is null)
+        {
+            return "attachment";
+        }
+
+        var ascii = AsciiSafe().Replace(name, "_");
+        if (ascii == name)
+        {
+            return $"attachment; filename=\"{name}\"";
+        }
+
+        var encoded = Uri.EscapeDataString(name).Replace("'", "%27", StringComparison.Ordinal);
+        return $"attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}";
+    }
+
+    private static string? DispositionFilename(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length >= 1024 || !DispositionPrefix().IsMatch(value))
+        {
+            return null;
+        }
+
+        var extended = DispositionStar().Match(value);
+        if (extended.Success)
+        {
+            try
+            {
+                return Uri.UnescapeDataString(extended.Groups[1].Value);
+            }
+            catch (UriFormatException)
+            {
+                // fall through
+            }
+        }
+
+        var plain = DispositionPlain().Match(value);
+        return plain.Success
+            ? plain.Groups[1].Success ? plain.Groups[1].Value : plain.Groups[2].Value
+            : null;
+    }
+
+    private static string? DownloadName(string? raw, string type)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        var leaf = raw.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? raw;
+        var cleaned = new string(leaf.Where(c => c is > (char)31 and not (char)127).ToArray()).Trim();
+        if (cleaned.Length > 200)
+        {
+            cleaned = cleaned[^200..];
+        }
+
+        if (string.IsNullOrEmpty(cleaned))
+        {
+            return null;
+        }
+
+        var dot = cleaned.LastIndexOf('.');
+        var extension = dot > 0 ? cleaned[(dot + 1)..].ToLowerInvariant() : string.Empty;
+        if (DownloadExtensions[type].Contains(extension, StringComparer.OrdinalIgnoreCase))
+        {
+            return cleaned;
+        }
+
+        if (type.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var stem = dot > 0 ? cleaned[..dot] : cleaned;
+        return $"{stem}.bin";
+    }
+
+    [GeneratedRegex(@"[/+](?:x-)?(?:html|xml|javascript|ecmascript)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ScriptableType();
+
+    [GeneratedRegex(@"^(?:token|accessToken|refreshToken|idToken|authorization|set-cookie|stack|stackTrace|exception)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SensitiveKey();
+
+    [GeneratedRegex(@"^\d{1,6}$", RegexOptions.CultureInvariant)]
+    private static partial Regex Digits();
+
+    [GeneratedRegex(@"^\d{1,9}$", RegexOptions.CultureInvariant)]
+    private static partial Regex ExportRows();
+
+    [GeneratedRegex(@"^\s*(?:attachment|inline)\s*(?:;|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DispositionPrefix();
+
+    [GeneratedRegex(@";\s*filename\*\s*=\s*UTF-8''([^;\s]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DispositionStar();
+
+    [GeneratedRegex(@";\s*filename\s*=\s*(?:""([^""]*)""|([^;\s]+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DispositionPlain();
+
+    [GeneratedRegex(@"[^\x20-\x7e]|[""\\]", RegexOptions.CultureInvariant)]
+    private static partial Regex AsciiSafe();
+}
