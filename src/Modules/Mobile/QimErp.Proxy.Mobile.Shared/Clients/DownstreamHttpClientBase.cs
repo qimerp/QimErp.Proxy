@@ -51,9 +51,8 @@ public abstract class DownstreamHttpClientBase(
             using var response = await client.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                var payload = await response.Content.ReadAsStringAsync(cancellationToken);
                 return Result.WithFailure<DownstreamFile>(
-                    new Error($"{ClientName}.HttpError", payload),
+                    new Error($"{ClientName}.HttpError", "Downstream request failed."),
                     code: ((int)response.StatusCode).ToString());
             }
 
@@ -186,14 +185,14 @@ public abstract class DownstreamHttpClientBase(
             }
             catch (JsonException ex)
             {
-                logger.LogWarning(ex, "{Client} returned non-Result JSON for {Url}", ClientName, relativeUrl);
                 if (!response.IsSuccessStatusCode)
                 {
                     return Result.WithFailure<T>(
-                        new Error($"{ClientName}.HttpError", payload),
+                        new Error($"{ClientName}.HttpError", "Downstream request failed."),
                         code: ((int)response.StatusCode).ToString());
                 }
 
+                logger.LogWarning(ex, "{Client} returned non-Result JSON for {Url}", ClientName, relativeUrl);
                 var raw = JsonSerializer.Deserialize<T>(payload, JsonOptions);
                 return Result.WithSuccess(raw!);
             }
