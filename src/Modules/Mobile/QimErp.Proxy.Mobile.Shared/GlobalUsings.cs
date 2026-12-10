@@ -9,5 +9,7 @@ global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Options;
 global using QFace.Sdk.Extensions;
 global using QimErp.Proxy.Mobile.Shared.Clients;
+global using DownstreamHttpClientBase = QimErp.Proxy.Shared.Clients.DownstreamHttpClientBase;
+global using DownstreamFile = QimErp.Proxy.Shared.Clients.DownstreamFile;
 global using QimErp.Proxy.Mobile.Shared.Constants;
 global using QimErp.Proxy.Mobile.Shared.Options;
