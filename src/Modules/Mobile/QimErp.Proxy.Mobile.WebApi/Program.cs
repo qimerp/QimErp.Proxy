@@ -1,3 +1,4 @@
+using Polly;
 using QimErp.Proxy.Mobile.Shared.Database;
 using QimErp.Proxy.Mobile.Shared.Security;
 using QimErp.Proxy.Mobile.Shared.Services;
@@ -27,6 +28,11 @@ builder.Services.ConfigureHttpClientDefaults(http =>
         options.TotalRequestTimeout.Timeout = timeout;
         // Circuit breaker sampling must be >= 2x attempt timeout to validate.
         options.CircuitBreaker.SamplingDuration = timeout * 2;
+        var shouldRetry = options.Retry.ShouldHandle;
+        options.Retry.ShouldHandle = args =>
+            args.Context.GetRequestMessage()?.Method is { } method && (method == HttpMethod.Get || method == HttpMethod.Head)
+                ? shouldRetry(args)
+                : ValueTask.FromResult(false);
     });
     http.AddServiceDiscovery();
 });
