@@ -22,8 +22,8 @@ public class GetMobilePendingApprovalsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.ApprovalsPending,
-                [Authorize] async ([AsParameters] GetMobilePendingApprovals.Query query, ISender sender) =>
-                    (await sender.Send(query)).ToIResult())
+                [Authorize] async ([AsParameters] GetMobilePendingApprovals.Query query, ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(query, cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Approvals)
             .WithName("MobilePendingApprovals");
     }

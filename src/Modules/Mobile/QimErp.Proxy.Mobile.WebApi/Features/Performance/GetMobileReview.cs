@@ -21,10 +21,10 @@ public class GetMobileReviewEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.PerformanceReview,
-                [Authorize] async (Guid id, ISender sender) =>
+                [Authorize] async (Guid id, ISender sender, CancellationToken cancellationToken) =>
                 {
                     var query = new GetMobileReview.Query { Id = id };
-                    return (await sender.Send(query)).ToIResult();
+                    return (await sender.Send(query, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Performance)
             .WithName("MobilePerformanceReview")

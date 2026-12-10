@@ -59,27 +59,27 @@ public class MobileEssRelationshipsEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.ProfileDependants,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileDependants.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileDependants.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileGetDependants");
 
         app.MapPost(MobileApiConstants.Url.ProfileDependants,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new AddMobileDependant.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileAddDependant");
 
         app.MapPost(MobileApiConstants.Url.ProfileNextOfKin,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new AddMobileNextOfKin.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileAddNextOfKin");

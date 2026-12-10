@@ -35,7 +35,7 @@ public class CalculateMobileTimeOffEndpoint : ICarterModule
                     DateTime? asOfDate,
                     decimal? plannedDays,
                     Guid? employeeId,
-                    ISender sender) =>
+                    ISender sender, CancellationToken cancellationToken) =>
                 {
                     var query = new CalculateMobileTimeOff.Query
                     {
@@ -44,7 +44,7 @@ public class CalculateMobileTimeOffEndpoint : ICarterModule
                         PlannedDays = plannedDays,
                         EmployeeId = employeeId
                     };
-                    return (await sender.Send(query)).ToIResult();
+                    return (await sender.Send(query, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.TimeOff)
             .WithName("MobileTimeOffCalculate")

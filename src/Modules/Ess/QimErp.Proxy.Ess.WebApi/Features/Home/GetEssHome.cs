@@ -111,8 +111,8 @@ public class GetEssHomeEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(EssApiConstants.Url.Home,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetEssHome.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetEssHome.Query(), cancellationToken)).ToIResult())
             .WithTags(EssApiConstants.Tags.Home)
             .WithName("EssHome")
             .WithSummary("ESS home composition");

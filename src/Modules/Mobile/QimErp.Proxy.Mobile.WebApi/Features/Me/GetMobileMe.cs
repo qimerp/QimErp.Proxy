@@ -61,8 +61,8 @@ public class GetMobileMeEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.Me,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileMe.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileMe.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Me)
             .WithName("MobileMe")
             .WithSummary("Mobile ESS current user + employee");

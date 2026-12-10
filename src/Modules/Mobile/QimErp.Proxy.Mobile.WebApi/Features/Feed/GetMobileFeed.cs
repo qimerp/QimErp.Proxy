@@ -19,8 +19,8 @@ public class GetMobileFeedEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.Feed,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileFeed.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileFeed.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Me)
             .WithName("MobileFeed")
             .WithSummary("Mobile ESS company news feed for the current employee");

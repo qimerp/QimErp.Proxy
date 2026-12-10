@@ -18,8 +18,8 @@ public class GetMobileTimeOffMyRequestsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.TimeOffMyRequests,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileTimeOffMyRequests.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileTimeOffMyRequests.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.TimeOff)
             .WithName("MobileTimeOffMyRequests");
     }

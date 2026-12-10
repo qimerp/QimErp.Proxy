@@ -32,8 +32,8 @@ public class GetMobileProfileEmergencyContactsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.ProfileEmergencyContacts,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileProfileEmergencyContacts.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileProfileEmergencyContacts.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileProfileEmergencyContacts")
             .WithSummary("Mobile ESS profile emergency contacts");
