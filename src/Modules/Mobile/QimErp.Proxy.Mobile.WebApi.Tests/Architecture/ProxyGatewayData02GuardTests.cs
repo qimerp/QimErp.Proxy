@@ -9,9 +9,11 @@ public class ProxyGatewayData02GuardTests
     [Fact]
     public void DownstreamHttpClientBase_forwards_caller_jwt_only()
     {
-        var path = FindSourceFile("DownstreamHttpClientBase.cs", "QimErp.Proxy.Mobile.Shared");
-        path.Should().NotBeNull();
-        var content = File.ReadAllText(path!);
+        var basePath = FindSourceFile("DownstreamHttpClientBase.cs", "QimErp.Proxy.Shared");
+        var headersPath = FindSourceFile("DownstreamCallerHeaders.cs", "QimErp.Proxy.Shared");
+        basePath.Should().NotBeNull();
+        headersPath.Should().NotBeNull();
+        var content = File.ReadAllText(basePath!) + File.ReadAllText(headersPath!);
         content.Should().Contain("DATA-02");
         content.Should().Contain("ApplyCallerHeaders");
         content.Should().Contain("Authorization");

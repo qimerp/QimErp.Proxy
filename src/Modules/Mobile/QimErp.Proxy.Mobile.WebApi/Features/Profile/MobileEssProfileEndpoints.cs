@@ -83,41 +83,41 @@ public class MobileEssProfileEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPut(MobileApiConstants.Url.ProfileContactInfo,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new UpdateMobileProfileContactInfo.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileUpdateProfileContactInfo")
             .WithSummary("Mobile ESS update contact info (immediate)");
 
         app.MapPost(MobileApiConstants.Url.ProfilePersonalChangeRequests,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new SubmitMobilePersonalChangeRequest.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileSubmitPersonalChangeRequest")
             .WithSummary("Mobile ESS submit personal identity change request");
 
         app.MapGet(MobileApiConstants.Url.ProfilePersonalChangeRequestsMine,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobilePersonalChangeRequestsMine.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobilePersonalChangeRequestsMine.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileGetPersonalChangeRequestsMine")
             .WithSummary("Mobile ESS list my personal data change requests");
 
         app.MapPost(MobileApiConstants.Url.ProfilePersonalChangeRequestCancel,
-                [Authorize] async (Guid id, HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (Guid id, HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
                     JsonElement body = default;
                     if (httpRequest.ContentLength is > 0)
                     {
-                        using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                        using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                         body = doc.RootElement.Clone();
                     }
 
@@ -126,7 +126,7 @@ public class MobileEssProfileEndpoints : ICarterModule
                         Id = id,
                         Body = body
                     };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileCancelPersonalChangeRequest")

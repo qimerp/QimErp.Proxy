@@ -21,10 +21,10 @@ public class GetMobileAppraisalPlanEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.PerformanceAppraisalPlan,
-                [Authorize] async (Guid id, ISender sender) =>
+                [Authorize] async (Guid id, ISender sender, CancellationToken cancellationToken) =>
                 {
                     var query = new GetMobileAppraisalPlan.Query { Id = id };
-                    return (await sender.Send(query)).ToIResult();
+                    return (await sender.Send(query, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Performance)
             .WithName("MobilePerformanceAppraisalPlan")

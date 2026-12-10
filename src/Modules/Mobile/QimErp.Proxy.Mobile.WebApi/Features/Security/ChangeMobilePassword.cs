@@ -35,8 +35,8 @@ public class ChangeMobilePasswordEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.SecurityChangePassword,
-                [Authorize] async ([FromBody] ChangeMobilePassword.Command command, ISender sender) =>
-                    (await sender.Send(command)).ToIResult())
+                [Authorize] async ([FromBody] ChangeMobilePassword.Command command, ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(command, cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Security)
             .WithName("MobileSecurityChangePassword")
             .WithSummary("Mobile ESS change own password");

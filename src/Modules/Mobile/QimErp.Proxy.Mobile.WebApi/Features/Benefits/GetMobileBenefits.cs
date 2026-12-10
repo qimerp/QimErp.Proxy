@@ -31,8 +31,8 @@ public class GetMobileBenefitsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.Benefits,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileBenefits.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileBenefits.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Benefits)
             .WithName("MobileBenefits")
             .WithSummary("Mobile ESS my benefit enrollments");

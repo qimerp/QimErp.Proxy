@@ -1,6 +1,4 @@
-using QimErp.Proxy.Mobile.Shared.Database;
-using QimErp.Proxy.Mobile.Shared.Security;
-using QimErp.Proxy.Mobile.Shared.Services;
+using Polly;
 
 var title = "QimERP Proxy Mobile API";
 var version = "v1";
@@ -27,6 +25,11 @@ builder.Services.ConfigureHttpClientDefaults(http =>
         options.TotalRequestTimeout.Timeout = timeout;
         // Circuit breaker sampling must be >= 2x attempt timeout to validate.
         options.CircuitBreaker.SamplingDuration = timeout * 2;
+        var shouldRetry = options.Retry.ShouldHandle;
+        options.Retry.ShouldHandle = args =>
+            args.Context.GetRequestMessage()?.Method is { } method && (method == HttpMethod.Get || method == HttpMethod.Head)
+                ? shouldRetry(args)
+                : ValueTask.FromResult(false);
     });
     http.AddServiceDiscovery();
 });
@@ -34,16 +37,6 @@ builder.Services.ConfigureHttpClientDefaults(http =>
 builder.Services.AddSwaggerDocumentation(assembly, title, version, description);
 builder.Services.AddProxyMobileShared(configuration);
 builder.Services.AddCoreServices(configuration, assembly);
-var commandStoreConnection = configuration.GetConnectionString("ProxyCommands");
-if (string.IsNullOrWhiteSpace(commandStoreConnection))
-    throw new InvalidOperationException("ConnectionStrings:ProxyCommands is required for durable mobile commands.");
-builder.Services.AddDbContextWithOutbox<ProxyCommandDbContext>(commandStoreConnection, configuration);
-builder.Services.AddIntegrityCheckRunner(configuration);
-builder.Services.AddIntegrityCheck<OutboxBackstopIntegrityCheck<ProxyCommandDbContext>>();
-builder.Services.AddSingleton<IProxyCommandPayloadProtector, ProxyCommandPayloadProtector>();
-// DATA-25: BlindIndex registered; no payload lookup-hash — N/A until content-based lookup exists.
-builder.Services.AddBlindIndex(configuration);
-builder.Services.AddScoped<IProxyCommandAcceptService, ProxyCommandAcceptService>();
 
 // IAM tokens carry no employeeId claim; resolve the current employee once per
 // request from the People module instead of trusting the token.

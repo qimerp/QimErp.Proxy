@@ -18,8 +18,8 @@ public class RevokeAllMobileSessionsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.SecuritySessionsRevokeAll,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new RevokeAllMobileSessions.Command())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new RevokeAllMobileSessions.Command(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Security)
             .WithName("MobileSecurityRevokeAllSessions")
             .WithSummary("Mobile ESS revoke all sessions");

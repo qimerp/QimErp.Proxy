@@ -21,10 +21,10 @@ public class AcknowledgeMobilePayslipEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.PayslipAcknowledge,
-                [Authorize] async (Guid id, ISender sender) =>
+                [Authorize] async (Guid id, ISender sender, CancellationToken cancellationToken) =>
                 {
                     var command = new AcknowledgeMobilePayslip.Command { Id = id };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Payslips)
             .WithName("MobilePayslipAcknowledge")

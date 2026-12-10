@@ -78,8 +78,8 @@ public class GetEssMeEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(EssApiConstants.Url.Me,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetEssMe.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetEssMe.Query(), cancellationToken)).ToIResult())
             .WithTags(EssApiConstants.Tags.Me)
             .WithName("EssMe")
             .WithSummary("ESS current user + employee");

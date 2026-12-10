@@ -29,10 +29,10 @@ public class TenantConfigMobileEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.AuthTenantConfig,
-                [AllowAnonymous] async (string domain, ISender sender) =>
+                [AllowAnonymous] async (string domain, ISender sender, CancellationToken cancellationToken) =>
                 {
                     var query = new TenantConfigMobile.Query { Domain = domain };
-                    return (await sender.Send(query)).ToIResult();
+                    return (await sender.Send(query, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Auth)
             .WithName("MobileTenantConfig")

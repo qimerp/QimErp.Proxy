@@ -94,8 +94,8 @@ public class GetMobileHomeEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.Home,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileHome.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileHome.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Home)
             .WithName("MobileHome")
             .WithSummary("Mobile ESS home composition");

@@ -31,7 +31,7 @@ public class EssForwardEndpoint : ICarterModule
                 : string.Empty,
             ContentType: httpContext.Request.ContentType,
             Body: httpContext.Request.Body,
-            ContentLength: httpContext.Request.ContentLength));
+            ContentLength: httpContext.Request.ContentLength), httpContext.RequestAborted);
 
         switch (outcome)
         {
@@ -43,7 +43,7 @@ public class EssForwardEndpoint : ICarterModule
                     isSuccess = false,
                     message = failure.Message,
                     code = failure.Code,
-                });
+                }, httpContext.RequestAborted);
                 break;
 
             case EssForward.Upstream upstream:
