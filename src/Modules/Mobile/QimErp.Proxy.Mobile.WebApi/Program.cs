@@ -24,8 +24,7 @@ builder.Services.ConfigureHttpClientDefaults(http =>
 {
     http.AddStandardResilienceHandler(options =>
     {
-        // Login can take 10-20s+ downstream; the default 10s attempt / 30s
-        // total-request timeouts abort it. Align with Downstream:TimeoutSeconds.
+        // Default 10s/30s timeouts abort slow downstream logins; align with Downstream:TimeoutSeconds.
         var timeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:TimeoutSeconds", 90));
         options.AttemptTimeout.Timeout = timeout;
         options.TotalRequestTimeout.Timeout = timeout;
@@ -47,15 +46,10 @@ builder.Services.AddSwaggerDocumentation(assembly, title, version, description);
 builder.Services.AddProxyMobileShared(configuration);
 builder.Services.AddCoreServices(configuration, assembly);
 
-// IAM tokens carry no employeeId claim; resolve the current employee once per
-// request from the People module instead of trusting the token.
+// IAM tokens carry no employeeId claim; resolve once per request from People.
 builder.Services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
 
-// The Proxy forwards JWTs downstream and never runs workflow, tenant-activity,
-// notification, actor, or Temporal pipelines itself. AddCoreServices registers
-// those processors anyway (they drag in Temporal + actor-system dependencies);
-// drop them so DI validation only covers what this host actually uses. No Proxy
-// feature handler references these service types.
+// Drop Temporal/workflow/actor services from AddCoreServices that this edge host never uses.
 var proxyUnusedServices = builder.Services
     .Where(d => d.ServiceType.Namespace is { } ns &&
                 (ns.StartsWith("QimErp.Shared.Common.Services.Workflow", StringComparison.Ordinal) ||
@@ -77,13 +71,7 @@ app.UseSwaggerDocumentation(title, version);
 app.UseSerilogRequestLogging();
 app.UseAppSecurity(configuration);
 
-// AddCoreServices + UseAppSecurity register liveness/readiness/redis checks and
-// map /health + /ready, so no extra health-check registration is needed here.
-//
-// Map only the Proxy's own Carter modules. Carter's global MapCarter() would
-// also scan shared modules (e.g. QimErp.Shared.Common.Features.EntityCodes),
-// which the Proxy — an edge host that doesn't register IEntityCodeService —
-// cannot bind. Every Proxy endpoint is an ICarterModule in this assembly.
+// Map only this assembly's Carter modules; global MapCarter() scans shared modules (e.g. EntityCodes) unbound here.
 var mobileGroup = app.MapGroup("").RequireAuthorization();
 foreach (var moduleType in assembly.GetTypes()
              .Where(t => !t.IsAbstract && !t.IsInterface && typeof(ICarterModule).IsAssignableFrom(t)))

@@ -3,11 +3,7 @@ using QimErp.Proxy.Mobile.Shared.Clients;
 
 namespace QimErp.Proxy.Mobile.WebApi.Services;
 
-/// <summary>
-/// Resolves the CoreHR employee GUID for the signed-in user. The IAM login token
-/// carries no employeeId claim, so the id is looked up from the People module
-/// (/hr/employees/me, resolved by the token email) once per request and cached.
-/// </summary>
+/// <summary>Resolves the CoreHR employee GUID from /hr/employees/me (IAM tokens carry no employeeId claim), cached per request.</summary>
 public interface ICurrentEmployeeResolver
 {
     Task<Guid?> ResolveAsync(CancellationToken cancellationToken = default);

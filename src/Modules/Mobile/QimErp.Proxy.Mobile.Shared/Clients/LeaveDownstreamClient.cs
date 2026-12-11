@@ -62,16 +62,14 @@ public sealed class LeaveDownstreamClient(
             FlattenBody(body),
             cancellationToken);
 
-    // The travel-permission endpoint binds from multipart form (it accepts file
-    // attachments), so flatten the JSON body into form fields like leave requests.
+    // Travel-permission binds multipart form (accepts attachments), so flatten JSON into form fields.
     public Task<Result<JsonElement>> CreateTravelPermissionAsync(object body, CancellationToken cancellationToken = default)
         => PostFormRawAsync(
             MobileApiConstants.Downstream.LeaveTravelCreate,
             FlattenBody(body),
             cancellationToken);
 
-    // The leave endpoint binds from multipart form (it accepts file attachments),
-    // so flatten the incoming JSON body into form fields.
+    // Leave endpoints bind multipart form (accepts attachments), so flatten JSON into form fields.
     private static IReadOnlyDictionary<string, object?> FlattenBody(object body)
     {
         var json = JsonSerializer.Serialize(body);

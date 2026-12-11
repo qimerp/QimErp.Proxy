@@ -2,11 +2,6 @@ using System.Text.Json;
 
 namespace QimErp.Proxy.Mobile.WebApi.Features.Feed;
 
-/// <summary>
-/// Mobile passthroughs for company-news engagement: mark a post read, toggle a
-/// reaction (like), and list/create public comments — all forwarded to the
-/// CoreHr People news module with the caller's JWT.
-/// </summary>
 public static class MobileFeedActions
 {
     public record MarkReadQuery(Guid NewsId) : IRequest<Result<JsonElement>>;
