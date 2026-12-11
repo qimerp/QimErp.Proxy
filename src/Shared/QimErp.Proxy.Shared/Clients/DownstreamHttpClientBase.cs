@@ -96,8 +96,6 @@ public abstract class DownstreamHttpClientBase(
         return await SendAsync<JsonElement>(HttpMethod.Put, relativeUrl, body, cancellationToken);
     }
 
-    /// Posts a body as multipart/form-data string fields. Used when the downstream
-    /// endpoint binds from form (e.g. leave requests that accept file attachments).
     protected async Task<Result<JsonElement>> PostFormRawAsync(
         string relativeUrl,
         IReadOnlyDictionary<string, object?> fields,
@@ -125,7 +123,6 @@ public abstract class DownstreamHttpClientBase(
             cancellationToken);
     }
 
-    /// Puts a single file as multipart/form-data. Used for profile-picture uploads.
     protected async Task<Result<JsonElement>> PutFileFormRawAsync(
         string relativeUrl,
         string fieldName,
@@ -243,7 +240,6 @@ public abstract class DownstreamHttpClientBase(
         }
     }
 
-    // DATA-02: gateway JWT-forward only — never mint or attach X-Internal-Api-Key.
     private static async Task<byte[]?> ReadCappedAsync(HttpContent content, CancellationToken cancellationToken)
     {
         if (content.Headers.ContentLength > MaxFileBytes)

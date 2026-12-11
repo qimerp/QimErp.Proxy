@@ -1,9 +1,6 @@
 namespace QimErp.Proxy.Ess.WebApi.Constants;
 
-/// <summary>
-/// Self-service feature areas. Me/Home stay composed; remaining areas are covered via
-/// <c>Features/Forward</c> — no per-area stub endpoints.
-/// </summary>
+/// <summary>Me/Home stay composed; remaining areas forward via <c>Features/Forward</c>.</summary>
 public static class EssFeatureAreas
 {
     public static readonly IReadOnlyList<EssFeatureArea> All =

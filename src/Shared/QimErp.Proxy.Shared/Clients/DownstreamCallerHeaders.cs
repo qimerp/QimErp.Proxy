@@ -2,9 +2,7 @@ using System.Net.Http.Headers;
 
 namespace QimErp.Proxy.Shared.Clients;
 
-/// <summary>
-/// DATA-02: gateway JWT-forward only — never mint or attach X-Internal-Api-Key.
-/// </summary>
+/// <summary>Gateway JWT-forward only — never mint or attach X-Internal-Api-Key.</summary>
 public static class DownstreamCallerHeaders
 {
     public static void Apply(HttpRequestMessage request, HttpContext? httpContext)
