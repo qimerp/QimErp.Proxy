@@ -61,7 +61,8 @@ public static class EssForward
                 return new Failure(400, "Invalid API path.");
             }
 
-            if (EssForwardPolicy.IsAnonymousRoute(path))
+            path = EssFeedRoute.Resolve(request.Service, method, path);
+            if (path is null || EssForwardPolicy.IsAnonymousRoute(path))
             {
                 return new Failure(404, "This API operation is not available.");
             }
