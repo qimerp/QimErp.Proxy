@@ -109,6 +109,7 @@ public class EssForwardPolicyTests
     [InlineData("/hr/learning/scorm/abc/content")]
     [InlineData("/hr/learning/progress/lessons/abc/scorm")]
     [InlineData("/hr/learning/certificates/verify")]
+    [InlineData("/learning/admin/demo")]
     [InlineData("/performance/admin/resync-workflow-definitions")]
     public void Detects_anonymous_routes(string path)
     {
