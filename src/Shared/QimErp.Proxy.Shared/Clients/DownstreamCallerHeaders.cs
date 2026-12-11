@@ -37,5 +37,11 @@ public static class DownstreamCallerHeaders
         {
             request.Headers.TryAddWithoutValidation("X-Company-Scope", companyScope.ToString());
         }
+
+        if (httpContext.Request.Headers.TryGetValue(Http.DownstreamRetryPolicy.IdempotencyKeyHeader, out var idempotencyKey)
+            && !string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            request.Headers.TryAddWithoutValidation(Http.DownstreamRetryPolicy.IdempotencyKeyHeader, idempotencyKey.ToString());
+        }
     }
 }
