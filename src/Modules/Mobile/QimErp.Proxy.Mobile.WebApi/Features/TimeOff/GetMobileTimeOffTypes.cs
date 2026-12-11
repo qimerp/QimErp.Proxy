@@ -18,8 +18,8 @@ public class GetMobileTimeOffTypesEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.TimeOffTypes,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileTimeOffTypes.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileTimeOffTypes.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.TimeOff)
             .WithName("MobileTimeOffTypes")
             .WithSummary("Mobile ESS leave types catalog");

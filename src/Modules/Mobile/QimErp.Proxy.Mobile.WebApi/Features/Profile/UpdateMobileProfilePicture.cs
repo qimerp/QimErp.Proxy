@@ -43,7 +43,7 @@ public class UpdateMobileProfilePictureEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPut(MobileApiConstants.Url.ProfilePicture,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
                     if (!httpRequest.HasFormContentType)
                     {
@@ -66,7 +66,7 @@ public class UpdateMobileProfilePictureEndpoint : ICarterModule
                         OpenRead = file.OpenReadStream,
                     };
 
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .DisableAntiforgery()
             .WithTags(MobileApiConstants.Tags.Profile)

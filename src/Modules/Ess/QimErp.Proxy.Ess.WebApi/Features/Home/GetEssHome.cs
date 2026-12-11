@@ -35,7 +35,6 @@ public static class GetEssHome
         {
             var employeeId = await currentEmployeeResolver.ResolveAsync(cancellationToken);
 
-            // DATA-27: one parallel fan-out for home sections (no sequential downstream round trips).
             Task<(string Section, JsonElement? Data, bool Failed)> essHomeTask;
             if (employeeId is { } resolvedEmployeeId)
             {
@@ -111,8 +110,8 @@ public class GetEssHomeEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(EssApiConstants.Url.Home,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetEssHome.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetEssHome.Query(), cancellationToken)).ToIResult())
             .WithTags(EssApiConstants.Tags.Home)
             .WithName("EssHome")
             .WithSummary("ESS home composition");

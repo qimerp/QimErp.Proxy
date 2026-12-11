@@ -236,7 +236,6 @@ public static partial class ForwardResponseSanitizer
             }
             catch (UriFormatException)
             {
-                // fall through
             }
         }
 

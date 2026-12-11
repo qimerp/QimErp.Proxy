@@ -26,11 +26,11 @@ public class GetMobileReviewsPageEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.PerformanceReviewsPage,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new GetMobileReviewsPage.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Performance)
             .WithName("MobilePerformanceReviewsPage")

@@ -18,8 +18,8 @@ public class GetMobileCompensationEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.Compensation,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileCompensation.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileCompensation.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Compensation)
             .WithName("MobileCompensation")
             .WithSummary("Mobile ESS compensation summary");

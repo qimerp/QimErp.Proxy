@@ -62,28 +62,28 @@ public class MobileEssLearningEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.ProfileLearningChangeRequests,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new SubmitMobileLearningChangeRequest.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileSubmitLearningChangeRequest");
 
         app.MapGet(MobileApiConstants.Url.ProfileLearningChangeRequestsMine,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileLearningChangeRequestsMine.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileLearningChangeRequestsMine.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileGetLearningChangeRequestsMine");
 
         app.MapPost(MobileApiConstants.Url.ProfileLearningChangeRequestCancel,
-                [Authorize] async (Guid id, HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (Guid id, HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
                     JsonElement body = default;
                     if (httpRequest.ContentLength is > 0)
                     {
-                        using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                        using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                         body = doc.RootElement.Clone();
                     }
 
@@ -92,7 +92,7 @@ public class MobileEssLearningEndpoints : ICarterModule
                         Id = id,
                         Body = body
                     };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileCancelLearningChangeRequest");

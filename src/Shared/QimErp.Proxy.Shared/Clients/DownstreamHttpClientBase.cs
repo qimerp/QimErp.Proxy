@@ -37,9 +37,9 @@ public abstract class DownstreamHttpClientBase(
         return await SendAsync<JsonElement>(HttpMethod.Get, relativeUrl, content: null, cancellationToken);
     }
 
-    /// Fetches a binary response (e.g. a generated PDF) instead of a JSON
-    /// `Result&lt;T&gt;` envelope — the downstream endpoint returns the file
-    /// directly via `Results.File(...)`, not wrapped JSON.
+    public const long MaxFileBytes = 25 * 1024 * 1024;
+
+    /// <summary>Downloads a raw file response; files over <see cref="MaxFileBytes"/> fail with 413.</summary>
     protected async Task<Result<DownstreamFile>> GetFileAsync(string relativeUrl, CancellationToken cancellationToken)
     {
         try
@@ -48,7 +48,7 @@ public abstract class DownstreamHttpClientBase(
             using var request = new HttpRequestMessage(HttpMethod.Get, relativeUrl.TrimStart('/'));
             ApplyCallerHeaders(request);
 
-            using var response = await client.SendAsync(request, cancellationToken);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning(
@@ -61,7 +61,15 @@ public abstract class DownstreamHttpClientBase(
                     code: ((int)response.StatusCode).ToString());
             }
 
-            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            var bytes = await ReadCappedAsync(response.Content, cancellationToken);
+            if (bytes is null)
+            {
+                logger.LogWarning("{Client} file download exceeded {MaxBytes} bytes for {Url}", ClientName, MaxFileBytes, relativeUrl);
+                return Result.WithFailure<DownstreamFile>(
+                    new Error($"{ClientName}.FileTooLarge", "Downstream file is too large."),
+                    code: "413");
+            }
+
             var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
             var fileName = response.Content.Headers.ContentDisposition?.FileNameStar
                 ?? response.Content.Headers.ContentDisposition?.FileName
@@ -88,8 +96,6 @@ public abstract class DownstreamHttpClientBase(
         return await SendAsync<JsonElement>(HttpMethod.Put, relativeUrl, body, cancellationToken);
     }
 
-    /// Posts a body as multipart/form-data string fields. Used when the downstream
-    /// endpoint binds from form (e.g. leave requests that accept file attachments).
     protected async Task<Result<JsonElement>> PostFormRawAsync(
         string relativeUrl,
         IReadOnlyDictionary<string, object?> fields,
@@ -117,7 +123,6 @@ public abstract class DownstreamHttpClientBase(
             cancellationToken);
     }
 
-    /// Puts a single file as multipart/form-data. Used for profile-picture uploads.
     protected async Task<Result<JsonElement>> PutFileFormRawAsync(
         string relativeUrl,
         string fieldName,
@@ -235,7 +240,25 @@ public abstract class DownstreamHttpClientBase(
         }
     }
 
-    // DATA-02: gateway JWT-forward only — never mint or attach X-Internal-Api-Key.
+    private static async Task<byte[]?> ReadCappedAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        if (content.Headers.ContentLength > MaxFileBytes)
+            return null;
+
+        await using var source = await content.ReadAsStreamAsync(cancellationToken);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await source.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            if (buffer.Length + read > MaxFileBytes)
+                return null;
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.ToArray();
+    }
+
     private void ApplyCallerHeaders(HttpRequestMessage request)
         => DownstreamCallerHeaders.Apply(request, httpContextAccessor.HttpContext);
 }

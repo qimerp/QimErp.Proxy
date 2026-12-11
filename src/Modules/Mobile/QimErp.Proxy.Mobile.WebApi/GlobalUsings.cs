@@ -8,6 +8,8 @@ global using Microsoft.AspNetCore.Mvc;
 global using QFace.Sdk.Extensions;
 global using QFace.Sdk.Logging;
 global using QimErp.Proxy.Mobile.Shared.Clients;
+global using DownstreamHttpClientBase = QimErp.Proxy.Shared.Clients.DownstreamHttpClientBase;
+global using DownstreamFile = QimErp.Proxy.Shared.Clients.DownstreamFile;
 global using QimErp.Proxy.Mobile.Shared.Constants;
 global using QimErp.Proxy.Mobile.Shared.Contracts;
 global using QimErp.Proxy.Mobile.Shared.Extensions;

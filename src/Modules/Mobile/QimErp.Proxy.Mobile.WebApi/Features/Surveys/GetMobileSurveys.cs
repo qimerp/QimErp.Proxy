@@ -104,63 +104,63 @@ public class GetMobileSurveysEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.SurveysMyResponses,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new GetMobileSurveys.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Surveys)
             .WithName("MobileSurveysMyResponses")
             .WithSummary("Mobile ESS my survey responses");
 
         app.MapPost(MobileApiConstants.Url.SurveysAvailable,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new GetMobileAvailableSurveys.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Surveys)
             .WithName("MobileSurveysAvailable")
             .WithSummary("Mobile ESS available surveys");
 
         app.MapPost(MobileApiConstants.Url.SurveysStartResponse,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new StartMobileSurveyResponse.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Surveys)
             .WithName("MobileSurveysStartResponse")
             .WithSummary("Mobile ESS start survey response");
 
         app.MapPut(MobileApiConstants.Url.SurveysSaveProgress,
-                [Authorize] async (Guid id, HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (Guid id, HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new SaveMobileSurveyProgress.Command
                     {
                         ResponseId = id,
                         Body = doc.RootElement.Clone()
                     };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Surveys)
             .WithName("MobileSurveysSaveProgress")
             .WithSummary("Mobile ESS save survey progress");
 
         app.MapPost(MobileApiConstants.Url.SurveysSubmitResponse,
-                [Authorize] async (Guid id, HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (Guid id, HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
+                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
                     var command = new SubmitMobileSurveyResponse.Command
                     {
                         ResponseId = id,
                         Body = doc.RootElement.Clone()
                     };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Surveys)
             .WithName("MobileSurveysSubmitResponse")

@@ -21,10 +21,10 @@ public class GetMobileCheckInEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.PerformanceCheckIn,
-                [Authorize] async (Guid id, ISender sender) =>
+                [Authorize] async (Guid id, ISender sender, CancellationToken cancellationToken) =>
                 {
                     var query = new GetMobileCheckIn.Query { Id = id };
-                    return (await sender.Send(query)).ToIResult();
+                    return (await sender.Send(query, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Performance)
             .WithName("MobilePerformanceCheckIn")

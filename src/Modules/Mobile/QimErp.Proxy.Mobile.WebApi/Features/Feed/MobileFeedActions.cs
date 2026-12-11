@@ -2,11 +2,6 @@ using System.Text.Json;
 
 namespace QimErp.Proxy.Mobile.WebApi.Features.Feed;
 
-/// <summary>
-/// Mobile passthroughs for company-news engagement: mark a post read, toggle a
-/// reaction (like), and list/create public comments — all forwarded to the
-/// CoreHr People news module with the caller's JWT.
-/// </summary>
 public static class MobileFeedActions
 {
     public record MarkReadQuery(Guid NewsId) : IRequest<Result<JsonElement>>;
@@ -102,29 +97,29 @@ public class MobileFeedActionsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.FeedRead,
-                [Authorize] async (Guid newsId, ISender sender) =>
-                    (await sender.Send(new MobileFeedActions.MarkReadQuery(newsId))).ToIResult())
+                [Authorize] async (Guid newsId, ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new MobileFeedActions.MarkReadQuery(newsId), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Me)
             .WithName("MobileFeedMarkRead")
             .WithSummary("Mark a company news item as read for the current employee");
 
         app.MapPost(MobileApiConstants.Url.FeedReactions,
-                [Authorize] async (Guid newsId, ToggleReactionBody body, ISender sender) =>
-                    (await sender.Send(new MobileFeedActions.ToggleReactionQuery(newsId, body.Key))).ToIResult())
+                [Authorize] async (Guid newsId, ToggleReactionBody body, ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new MobileFeedActions.ToggleReactionQuery(newsId, body.Key), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Me)
             .WithName("MobileFeedToggleReaction")
             .WithSummary("Toggle a reaction (e.g. Like) on a company news item");
 
         app.MapGet(MobileApiConstants.Url.FeedComments,
-                [Authorize] async (Guid newsId, ISender sender) =>
-                    (await sender.Send(new MobileFeedActions.ListCommentsQuery(newsId))).ToIResult())
+                [Authorize] async (Guid newsId, ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new MobileFeedActions.ListCommentsQuery(newsId), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Me)
             .WithName("MobileFeedListComments")
             .WithSummary("List comments on a company news item");
 
         app.MapPost(MobileApiConstants.Url.FeedCommentCreate,
-                [Authorize] async (Guid newsId, CreateCommentBody body, ISender sender) =>
-                    (await sender.Send(new MobileFeedActions.CreateCommentQuery(newsId, body.Body))).ToIResult())
+                [Authorize] async (Guid newsId, CreateCommentBody body, ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new MobileFeedActions.CreateCommentQuery(newsId, body.Body), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Me)
             .WithName("MobileFeedCreateComment")
             .WithSummary("Add a comment to a company news item");
