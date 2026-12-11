@@ -15,6 +15,7 @@ public static partial class EssForwardPolicy
         AnonymousScormContent(),
         AnonymousScormProgress(),
         AnonymousCertificateVerify(),
+        AnonymousAdminDemo(),
         AnonymousPerformanceResync(),
     ];
 
@@ -171,6 +172,9 @@ public static partial class EssForwardPolicy
 
     [GeneratedRegex(@"^/hr/learning/certificates/verify(?:/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AnonymousCertificateVerify();
+
+    [GeneratedRegex(@"^/[^/]+/admin/demo(?:/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AnonymousAdminDemo();
 
     [GeneratedRegex(@"^/performance/admin/resync-workflow-definitions(?:/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AnonymousPerformanceResync();
