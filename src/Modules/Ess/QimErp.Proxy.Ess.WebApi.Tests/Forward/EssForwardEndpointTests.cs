@@ -108,6 +108,28 @@ public class EssForwardEndpointTests : IClassFixture<EssInMemoryWebAppFactory>
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    [Theory]
+    [InlineData("GET", "/hr/hr/documents")]
+    [InlineData("GET", "/hr/hr/feed/page")]
+    [InlineData("POST", "/payroll/payroll/runs/page")]
+    [InlineData("DELETE", "/leave/hr/leave/timeoff/balance")]
+    public async Task Unlisted_domain_route_returns_404(string method, string path)
+    {
+        var called = false;
+        using var client = CreateClient((_, _) =>
+        {
+            called = true;
+            return JsonOk("{}");
+        });
+        client.DefaultRequestHeaders.Authorization = EssTestAuth.Bearer();
+
+        using var request = new HttpRequestMessage(new HttpMethod(method), $"{EssApiConstants.Url.Base}{path}");
+        var response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        called.Should().BeFalse();
+    }
+
     [Fact]
     public async Task Anonymous_denylist_returns_404()
     {

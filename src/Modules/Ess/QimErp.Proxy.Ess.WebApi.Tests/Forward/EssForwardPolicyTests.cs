@@ -44,9 +44,24 @@ public class EssForwardPolicyTests
     [InlineData("iam", "POST", "/app-store/install")]
     [InlineData("iam", "DELETE", "/app-store/install/payroll")]
     [InlineData("iam", "GET", "/app-store/install/payroll/status")]
-    public void Allows_platform_request(string service, string method, string path)
+    [InlineData("hr", "GET", "/hr/employees/me")]
+    [InlineData("hr", "PUT", "/hr/ess/contact-info")]
+    [InlineData("hr", "POST", "/ess/feed/page")]
+    [InlineData("hr", "DELETE", "/ess/feed/follows/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
+    [InlineData("leave", "POST", "/hr/leave/timeoff/request")]
+    [InlineData("leave", "PATCH", "/hr/leave/timeoff/request/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/cancel")]
+    [InlineData("leave", "POST", "/files/upload")]
+    [InlineData("payroll", "GET", "/payroll/dashboard/my-summary")]
+    [InlineData("payroll", "GET", "/payroll/payslips/1/download")]
+    [InlineData("learning", "GET", "/hr/learning/transcripts/my")]
+    [InlineData("performance", "PUT", "/hr/performance/reviews/1/self-review")]
+    [InlineData("benefit", "GET", "/hr/benefit/dependents")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/my/page")]
+    [InlineData("recruitment", "POST", "/hr/recruitment/job-requisitions/page")]
+    [InlineData("survey", "POST", "/hr/surveys/responses/1/submit")]
+    public void Allows_listed_request(string service, string method, string path)
     {
-        EssForwardPolicy.AllowsPlatformRequest(service, method, path).Should().BeTrue();
+        EssForwardPolicy.AllowsRequest(service, method, path).Should().BeTrue();
     }
 
     [Theory]
@@ -94,9 +109,22 @@ public class EssForwardPolicyTests
     [InlineData("iam", "POST", "/tenants/social-register")]
     [InlineData("iam", "POST", "/tenants/resend-verification")]
     [InlineData("iam", "GET", "/tenants/validate/akwaaba")]
-    public void Refuses_platform_request(string service, string method, string path)
+    [InlineData("hr", "GET", "/hr/documents")]
+    [InlineData("hr", "GET", "/hr/feed/page")]
+    [InlineData("hr", "GET", "/hr/employeesx")]
+    [InlineData("hr", "PATCH", "/hr/employees/me")]
+    [InlineData("hr", "GET", "/hr/admin/demo")]
+    [InlineData("hr", "GET", "/hr/leave/timeoff/balance")]
+    [InlineData("leave", "GET", "/hr/employees/me")]
+    [InlineData("payroll", "POST", "/payroll/runs/page")]
+    [InlineData("payroll", "GET", "/payroll/admin/demo")]
+    [InlineData("learning", "GET", "/hr/learning/admin/demo")]
+    [InlineData("performance", "POST", "/performance/admin/resync-workflow-definitions")]
+    [InlineData("survey", "GET", "/hr/surveys-export")]
+    [InlineData("unknown", "GET", "/hr/employees/me")]
+    public void Refuses_unlisted_request(string service, string method, string path)
     {
-        EssForwardPolicy.AllowsPlatformRequest(service, method, path).Should().BeFalse();
+        EssForwardPolicy.AllowsRequest(service, method, path).Should().BeFalse();
     }
 
     [Theory]
