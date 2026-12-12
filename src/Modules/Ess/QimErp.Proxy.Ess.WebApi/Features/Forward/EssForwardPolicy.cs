@@ -19,8 +19,7 @@ public static partial class EssForwardPolicy
         AnonymousPerformanceResync(),
     ];
 
-    private static readonly Dictionary<string, (string Method, Regex Path)[]> PlatformRules =
-        BuildPlatformRules();
+    private static readonly Dictionary<string, Rule[]> ServiceRules = BuildServiceRules();
 
     public static string? UpstreamPath(IReadOnlyList<string> segments)
     {
@@ -45,18 +44,15 @@ public static partial class EssForwardPolicy
     public static bool IsAnonymousRoute(string path)
         => AnonymousRoutes.Any(route => route.IsMatch(path));
 
-    public static bool IsPlatformService(string service)
-        => PlatformRules.ContainsKey(service);
-
-    public static bool AllowsPlatformRequest(string service, string method, string path)
+    public static bool AllowsRequest(string service, string method, string path)
     {
-        if (!PlatformRules.TryGetValue(service, out var rules))
+        if (!ServiceRules.TryGetValue(service, out var rules))
         {
             return false;
         }
 
         var verb = method.ToUpperInvariant();
-        return rules.Any(rule => rule.Method == verb && rule.Path.IsMatch(path));
+        return rules.Any(rule => rule.Methods.Contains(verb) && rule.Path.IsMatch(path));
     }
 
     public static string? TenantConfigDomain(string service, string path)
@@ -70,68 +66,222 @@ public static partial class EssForwardPolicy
         return match.Success ? match.Groups[1].Value.ToLowerInvariant() : null;
     }
 
-    private static Dictionary<string, (string Method, Regex Path)[]> BuildPlatformRules()
+    private static Dictionary<string, Rule[]> BuildServiceRules()
     {
         var guid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
         var name = "[A-Za-z0-9_-]+";
 
-        var routes = new Dictionary<string, (string Method, string Path)[]>(StringComparer.OrdinalIgnoreCase)
+        var routes = new Dictionary<string, Rule[]>(StringComparer.OrdinalIgnoreCase)
         {
+            ["hr"] =
+            [
+                Prefix("GET POST DELETE", "/ess/feed"),
+                Prefix("POST", "/hr/admin/activities"),
+                Prefix("POST", "/hr/admin/bulk-operations"),
+                Prefix("GET", "/hr/admin/dashboard"),
+                Prefix("GET POST", "/hr/admin/data-consistency"),
+                Prefix("POST", "/hr/admin/workflow-actors"),
+                Prefix("POST", "/hr/ai"),
+                Prefix("GET POST PUT DELETE", "/hr/contributions"),
+                Prefix("GET POST", "/hr/dashboard/celebrations"),
+                Prefix("POST", "/hr/dashboard/events"),
+                Prefix("GET", "/hr/dashboard/manager-attention"),
+                Prefix("GET", "/hr/dashboard/my-onboarding-progress"),
+                Prefix("GET", "/hr/dashboard/my-team"),
+                Prefix("GET", "/hr/dashboard/new-team-members"),
+                Prefix("PATCH", "/hr/dashboard/onboarding"),
+                Prefix("GET", "/hr/dashboard/upcoming-events"),
+                Prefix("GET POST PUT DELETE", "/hr/emergency-contacts"),
+                Prefix("POST", "/hr/employee"),
+                Prefix("POST PUT DELETE", "/hr/employee-job-statuses"),
+                Prefix("POST PUT", "/hr/employee-promotions"),
+                Prefix("GET POST PUT DELETE", "/hr/employees"),
+                Prefix("POST", "/hr/engagement/messages"),
+                Prefix("GET POST PUT DELETE", "/hr/ess/beneficiaries"),
+                Prefix("PUT", "/hr/ess/contact-info"),
+                Prefix("GET POST", "/hr/ess/dependants"),
+                Prefix("GET POST", "/hr/ess/learning-change-requests"),
+                Prefix("GET POST", "/hr/ess/next-of-kins"),
+                Prefix("GET POST", "/hr/ess/personal-change-requests"),
+                Prefix("GET POST", "/hr/ess/resignation"),
+                Prefix("POST", "/hr/ess/v2"),
+                Prefix("POST", "/hr/import"),
+                Prefix("GET", "/hr/imports"),
+                Prefix("GET", "/hr/inbox"),
+                Prefix("GET POST PUT DELETE", "/hr/job-statuses"),
+                Prefix("GET POST PUT DELETE", "/hr/job-titles"),
+                Prefix("GET POST PUT DELETE", "/hr/news"),
+                Prefix("GET POST PATCH DELETE", "/hr/offboarding"),
+                Prefix("GET POST PATCH DELETE", "/hr/offboarding-templates"),
+                Prefix("GET POST PATCH", "/hr/onboarding"),
+                Prefix("GET POST PATCH DELETE", "/hr/onboarding-templates"),
+                Prefix("GET", "/hr/org"),
+                Prefix("GET POST PUT DELETE", "/hr/organizational-units"),
+                Prefix("GET POST PUT", "/hr/public-profiles"),
+                Prefix("GET POST", "/hr/queries"),
+                Prefix("GET POST", "/hr/ranks"),
+                Prefix("GET POST PUT", "/hr/resources"),
+                Prefix("GET PUT", "/hr/settings"),
+                Prefix("GET POST PUT DELETE", "/hr/stations"),
+            ],
+            ["leave"] =
+            [
+                Prefix("POST", "/files/upload"),
+                Prefix("GET", "/hr/admin/employees"),
+                Prefix("POST", "/hr/admin/leave-requests"),
+                Prefix("GET", "/hr/dashboard/who-is-out"),
+                Prefix("GET POST PUT DELETE", "/hr/leave-types"),
+                Prefix("POST", "/hr/leave/calendar"),
+                Prefix("GET", "/hr/leave/holidays"),
+                Prefix("POST", "/hr/leave/leave-admin"),
+                Prefix("GET POST", "/hr/leave/leave-management"),
+                Prefix("GET POST PUT DELETE", "/hr/leave/leave-planner"),
+                Prefix("POST", "/hr/leave/leave-recall"),
+                Prefix("GET POST", "/hr/leave/leave-requests"),
+                Prefix("GET", "/hr/leave/settings"),
+                Prefix("GET POST PATCH", "/hr/leave/timeoff"),
+                Prefix("GET POST PUT DELETE", "/hr/leave/travel-permissions"),
+            ],
+            ["payroll"] =
+            [
+                Prefix("GET POST", "/payroll/dashboard"),
+                Prefix("GET", "/payroll/direct-deposit"),
+                Prefix("GET", "/payroll/employees"),
+                Prefix("GET POST PUT DELETE", "/payroll/mobile-money"),
+                Prefix("GET", "/payroll/payslips"),
+                Prefix("GET POST PUT DELETE", "/payroll/salary-structures"),
+            ],
+            ["learning"] =
+            [
+                Prefix("GET POST", "/hr/learning/catalog"),
+                Prefix("GET POST", "/hr/learning/certificates"),
+                Prefix("GET POST", "/hr/learning/certifications"),
+                Prefix("POST", "/hr/learning/course-requests"),
+                Prefix("GET POST", "/hr/learning/courses"),
+                Prefix("GET POST PUT", "/hr/learning/employees"),
+                Prefix("POST", "/hr/learning/enrollments"),
+                Prefix("GET POST PUT DELETE", "/hr/learning/learning-paths"),
+                Prefix("GET PUT DELETE", "/hr/learning/lessons"),
+                Prefix("GET", "/hr/learning/lookups"),
+                Prefix("GET", "/hr/learning/media"),
+                Prefix("POST", "/hr/learning/modules"),
+                Prefix("GET POST", "/hr/learning/payment-requests"),
+                Prefix("POST", "/hr/learning/progress"),
+                Prefix("GET POST PUT", "/hr/learning/quizzes"),
+                Prefix("GET POST", "/hr/learning/recommendations"),
+                Prefix("GET POST", "/hr/learning/refund-requests"),
+                Prefix("POST", "/hr/learning/settings"),
+                Prefix("GET POST PUT DELETE", "/hr/learning/skills"),
+                Prefix("GET", "/hr/learning/sponsored-studies"),
+                Prefix("GET POST", "/hr/learning/subscriptions"),
+                Prefix("GET POST", "/hr/learning/transcripts"),
+            ],
+            ["performance"] =
+            [
+                Prefix("GET", "/hr/performance/analytics"),
+                Prefix("GET POST PUT", "/hr/performance/appraisal-plans"),
+                Prefix("POST", "/hr/performance/appraisal-templates"),
+                Prefix("POST", "/hr/performance/behaviours"),
+                Prefix("GET POST", "/hr/performance/check-ins"),
+                Prefix("POST", "/hr/performance/competencies"),
+                Prefix("POST", "/hr/performance/conversations"),
+                Prefix("GET POST", "/hr/performance/cycles"),
+                Prefix("POST PUT", "/hr/performance/development-plans"),
+                Prefix("GET", "/hr/performance/employee-directory"),
+                Prefix("POST", "/hr/performance/feedback-360"),
+                Prefix("GET POST PUT", "/hr/performance/goals"),
+                Prefix("POST", "/hr/performance/lookups"),
+                Prefix("GET POST", "/hr/performance/merit-matrix"),
+                Prefix("GET POST", "/hr/performance/moderation-committees"),
+                Prefix("GET POST PUT DELETE", "/hr/performance/performance-library"),
+                Prefix("GET POST DELETE", "/hr/performance/pip"),
+                Prefix("GET POST PUT", "/hr/performance/reviews"),
+                Prefix("GET PATCH", "/hr/performance/settings"),
+                Prefix("POST", "/hr/performance/strategic-framework"),
+            ],
+            ["benefit"] =
+            [
+                Prefix("GET POST PUT DELETE", "/hr/benefit/dependents"),
+                Prefix("GET POST", "/hr/benefit/enrollments"),
+            ],
+            ["employee-engagement"] =
+            [
+                Prefix("GET POST DELETE", "/hr/engagement/clinical-wellbeing"),
+                Prefix("GET POST", "/hr/engagement/grievance-cases"),
+                Prefix("GET", "/hr/engagement/lookups"),
+                Prefix("GET POST", "/hr/engagement/people-feedback"),
+                Prefix("POST", "/hr/engagement/recognitions"),
+            ],
+            ["recruitment"] =
+            [
+                Prefix("POST", "/hr/recruitment/applications"),
+                Prefix("POST", "/hr/recruitment/job-requisitions"),
+            ],
+            ["survey"] =
+            [
+                Prefix("GET POST PUT DELETE", "/hr/surveys"),
+            ],
             ["iam"] =
             [
-                ("GET", "/auth/me"),
-                ("GET", "/auth/me/permissions"),
-                ("PATCH", "/auth/users/me/complete-onboarding"),
-                ("GET", "/auth/company-info"),
-                ("GET", "/auth/company-info/mission-vision-values"),
-                ("GET", "/tenant-activities"),
-                ("GET", "/tenants/me/reference"),
-                ("GET", "/tenants/me/modules"),
-                ("GET", $"/tenants/config/{name}"),
-                ("GET", "/auth/2fa/status"),
-                ("POST", "/auth/2fa/enable"),
-                ("POST", "/auth/2fa/verify-setup"),
-                ("POST", "/auth/2fa/disable"),
-                ("POST", "/auth/2fa/backup-codes/regenerate"),
-                ("GET", "/auth/sessions"),
-                ("POST", "/auth/sessions/revoke"),
-                ("POST", "/auth/sessions/revoke-all"),
-                ("GET", "/auth/accounts/lockout-status"),
-                ("POST", "/auth/accounts/self-lock"),
-                ("POST", "/auth/accounts/request-unlock"),
-                ("POST", "/auth/password/change"),
-                ("GET", "/app-store/catalog"),
-                ("GET", $"/app-store/catalog/{name}"),
-                ("GET", "/app-store/installed"),
-                ("POST", "/app-store/install"),
-                ("DELETE", $"/app-store/install/{name}"),
-                ("GET", $"/app-store/install/{name}/status"),
+                Exact("GET", "/auth/me"),
+                Exact("GET", "/auth/me/permissions"),
+                Exact("PATCH", "/auth/users/me/complete-onboarding"),
+                Exact("GET", "/auth/company-info"),
+                Exact("GET", "/auth/company-info/mission-vision-values"),
+                Exact("GET", "/tenant-activities"),
+                Exact("GET", "/tenants/me/reference"),
+                Exact("GET", "/tenants/me/modules"),
+                Exact("GET", $"/tenants/config/{name}"),
+                Exact("GET", "/auth/2fa/status"),
+                Exact("POST", "/auth/2fa/enable"),
+                Exact("POST", "/auth/2fa/verify-setup"),
+                Exact("POST", "/auth/2fa/disable"),
+                Exact("POST", "/auth/2fa/backup-codes/regenerate"),
+                Exact("GET", "/auth/sessions"),
+                Exact("POST", "/auth/sessions/revoke"),
+                Exact("POST", "/auth/sessions/revoke-all"),
+                Exact("GET", "/auth/accounts/lockout-status"),
+                Exact("POST", "/auth/accounts/self-lock"),
+                Exact("POST", "/auth/accounts/request-unlock"),
+                Exact("POST", "/auth/password/change"),
+                Exact("GET", "/app-store/catalog"),
+                Exact("GET", $"/app-store/catalog/{name}"),
+                Exact("GET", "/app-store/installed"),
+                Exact("POST", "/app-store/install"),
+                Exact("DELETE", $"/app-store/install/{name}"),
+                Exact("GET", $"/app-store/install/{name}/status"),
             ],
             ["core"] =
             [
-                ("GET", "/companies"),
-                ("GET", "/companies/me"),
+                Exact("GET", "/companies"),
+                Exact("GET", "/companies/me"),
             ],
             ["workflow"] =
             [
-                ("POST", "/workflow/preflight"),
-                ("GET", $"/workflow/configuration/{name}/{name}"),
-                ("GET", $"/workflow/templates/by-code/{name}"),
-                ("GET", "/workflow/pending-approvals"),
-                ("GET", "/workflow/history"),
-                ("POST", "/workflow/approve"),
-                ("POST", "/workflow/reject"),
-                ("POST", "/workflow/return"),
-                ("GET", $"/workflow/{guid}"),
+                Exact("POST", "/workflow/preflight"),
+                Exact("GET", $"/workflow/configuration/{name}/{name}"),
+                Exact("GET", $"/workflow/templates/by-code/{name}"),
+                Exact("GET", "/workflow/pending-approvals"),
+                Exact("GET", "/workflow/history"),
+                Exact("POST", "/workflow/approve"),
+                Exact("POST", "/workflow/reject"),
+                Exact("POST", "/workflow/return"),
+                Exact("GET", $"/workflow/{guid}"),
             ],
         };
 
-        return routes.ToDictionary(
-            pair => pair.Key,
-            pair => pair.Value
-                .Select(route => (route.Method, new Regex($"^{route.Path}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)))
-                .ToArray(),
-            StringComparer.OrdinalIgnoreCase);
+        return routes;
+    }
+
+    private static Rule Exact(string methods, string path) => new(methods, $"^{path}$");
+
+    private static Rule Prefix(string methods, string path) => new(methods, $"^{Regex.Escape(path)}(?:/.*)?$");
+
+    private sealed class Rule(string methods, string pattern)
+    {
+        public HashSet<string> Methods { get; } = new(methods.Split(' '), StringComparer.Ordinal);
+
+        public Regex Path { get; } = new(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     [GeneratedRegex(@"^[A-Za-z0-9._~@:-]+$", RegexOptions.CultureInvariant)]
