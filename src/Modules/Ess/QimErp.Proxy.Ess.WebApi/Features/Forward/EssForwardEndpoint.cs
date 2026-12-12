@@ -12,7 +12,7 @@ public class EssForwardEndpoint : ICarterModule
                 HandleAsync)
             .WithTags(EssApiConstants.Tags.Forward)
             .WithName("EssForward")
-            .WithSummary("JWT-forward catch-all to domain/platform services")
+            .WithSummary("JWT-forward to allowlisted domain and platform routes")
             .DisableAntiforgery();
     }
 
