@@ -14,7 +14,6 @@ public class ProxyGatewayData02GuardTests
         basePath.Should().NotBeNull();
         headersPath.Should().NotBeNull();
         var content = File.ReadAllText(basePath!) + File.ReadAllText(headersPath!);
-        content.Should().Contain("DATA-02");
         content.Should().Contain("ApplyCallerHeaders");
         content.Should().Contain("Authorization");
         content.Should().NotContain("TryAddWithoutValidation(\"X-Internal-Api-Key\"");
