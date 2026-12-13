@@ -11,7 +11,7 @@ internal static class EssFeedRoute
     private static readonly Dictionary<string, Regex> PathsByMethod = new(StringComparer.Ordinal)
     {
         ["GET"] = Pattern($"audiences|catch-up|follow-suggestions|follows|kudos/trending|muted-authors|questions|posts/{Id}(?:/attachments(?:/{Id}/url)?)?"),
-        ["POST"] = Pattern($"page|counts|audiences/count|catch-up/mark|follows|muted-authors|questions(?:/{Id}/(?:answer|dismiss))?|posts(?:/{Id}/(?:attachments|pin|unpin|report))?"),
+        ["POST"] = Pattern($"page|audiences/count|catch-up/(?:mark|visit)|follows|muted-authors|questions(?:/{Id}/(?:answer|dismiss))?|posts(?:/{Id}/(?:attachments|pin|unpin|report))?"),
         ["DELETE"] = Pattern($"(?:follows|muted-authors)/{Id}|posts/{Id}(?:/attachments/{Id})?"),
     };
 
