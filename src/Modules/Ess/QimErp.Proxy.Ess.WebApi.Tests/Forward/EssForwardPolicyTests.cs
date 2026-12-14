@@ -48,6 +48,8 @@ public class EssForwardPolicyTests
     [InlineData("hr", "PUT", "/hr/ess/contact-info")]
     [InlineData("hr", "POST", "/ess/feed/page")]
     [InlineData("hr", "DELETE", "/ess/feed/follows/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
+    [InlineData("hr", "GET", "/ess/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/attachments/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e02/content")]
+    [InlineData("hr", "POST", "/ess/feed/live/ticket")]
     [InlineData("leave", "POST", "/hr/leave/timeoff/request")]
     [InlineData("leave", "PATCH", "/hr/leave/timeoff/request/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/cancel")]
     [InlineData("leave", "POST", "/files/upload")]
