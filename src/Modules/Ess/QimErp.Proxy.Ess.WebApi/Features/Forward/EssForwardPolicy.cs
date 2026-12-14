@@ -108,7 +108,7 @@ public static partial class EssForwardPolicy
                 Prefix("POST", "/hr/ess/v2"),
                 Prefix("POST", "/hr/import"),
                 Prefix("GET", "/hr/imports"),
-                Prefix("GET", "/hr/inbox"),
+                Prefix("GET POST", "/hr/inbox"),
                 Prefix("GET POST PUT DELETE", "/hr/job-statuses"),
                 Prefix("GET POST PUT DELETE", "/hr/job-titles"),
                 Prefix("GET POST PUT DELETE", "/hr/news"),
@@ -142,6 +142,8 @@ public static partial class EssForwardPolicy
                 Prefix("GET", "/hr/leave/settings"),
                 Prefix("GET POST PATCH", "/hr/leave/timeoff"),
                 Prefix("GET POST PUT DELETE", "/hr/leave/travel-permissions"),
+                Exact("POST", "/hr/leave/my/not-feeling-well"),
+                Exact("POST", "/leave/my/not-feeling-well"),
             ],
             ["payroll"] =
             [
@@ -252,6 +254,11 @@ public static partial class EssForwardPolicy
                 Exact("POST", "/app-store/install"),
                 Exact("DELETE", $"/app-store/install/{name}"),
                 Exact("GET", $"/app-store/install/{name}/status"),
+                Exact("POST", "/notifications/inbox/page"),
+                Exact("GET", "/notifications/inbox/unread-count"),
+                Prefix("POST", "/notifications/inbox"),
+                Exact("POST", "/notifications/live/ticket"),
+                Exact("GET PUT", "/notifications/preferences"),
             ],
             ["core"] =
             [
