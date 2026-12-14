@@ -97,6 +97,10 @@ public static class MobileApiConstants
         public const string SurveysSaveProgress = $"{Base}/surveys/responses/{{id}}";
         public const string SurveysSubmitResponse = $"{Base}/surveys/responses/{{id}}/submit";
         public const string NotificationsPage = $"{Base}/notifications/page";
+        public const string NotificationsUnreadCount = $"{Base}/notifications/unread-count";
+        public const string NotificationMarkRead = $"{Base}/notifications/{{id:guid}}/read";
+        public const string NotificationsReadAll = $"{Base}/notifications/read-all";
+        public const string NotificationsLiveTicket = $"{Base}/notifications/live/ticket";
         public const string Feed = $"{Base}/feed";
         public const string FeedRead = $"{Base}/feed/{{newsId}}/read";
         public const string FeedReactions = $"{Base}/feed/{{newsId}}/reactions/toggle";
@@ -122,7 +126,11 @@ public static class MobileApiConstants
         public const string SurveysStartResponse = "api/hr/surveys/responses";
         public const string SurveysSaveProgress = "api/hr/surveys/responses/{0}";
         public const string SurveysSubmitResponse = "api/hr/surveys/responses/{0}/submit";
-        public const string NotificationsHistoryPage = "api/notifications/history/page";
+        public const string NotificationsInboxPage = "api/notifications/inbox/page";
+        public const string NotificationsInboxUnreadCount = "api/notifications/inbox/unread-count";
+        public const string NotificationsInboxMarkRead = "api/notifications/inbox/{0}/read";
+        public const string NotificationsInboxReadAll = "api/notifications/inbox/read-all";
+        public const string NotificationsLiveTicket = "api/notifications/live/ticket";
         public const string PeopleCurrentEmployee = "api/hr/employees/me";
         public const string PeopleNewsMy = "api/hr/news/my";
         public const string PeopleNewsRead = "api/hr/news/{0}/read";
