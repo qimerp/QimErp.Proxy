@@ -93,6 +93,7 @@ public class EssForwardEndpointTests : IClassFixture<EssInMemoryWebAppFactory>
     [InlineData("POST", "/workflow/workflow/return")]
     [InlineData("POST", "/iam/auth/2fa/enable")]
     [InlineData("GET", "/iam/tenants/me/modules")]
+    [InlineData("GET", "/iam/tenants/me/location/resolve?lat=5.6&lng=-0.2")]
     public async Task Platform_allow_new_paths(string method, string path)
     {
         using var client = CreateClient((_, _) => JsonOk("""{"isSuccess":true,"data":{}}"""));
@@ -161,6 +162,48 @@ public class EssForwardEndpointTests : IClassFixture<EssInMemoryWebAppFactory>
 
         outcome.Should().BeOfType<EssForward.Failure>()
             .Which.Status.Should().Be(400);
+    }
+
+    [Theory]
+    [InlineData("GET", "ess/feed/kudos/received", "/api/hr/feed/kudos/received")]
+    [InlineData("GET", "ess/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/attachments/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e02/content", "/api/hr/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/attachments/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e02/content")]
+    [InlineData("POST", "ess/feed/live/ticket", "/api/hr/feed/live/ticket")]
+    [InlineData("POST", "ess/feed/kudos/received", null)]
+    [InlineData("GET", "ess/feed/kudos/received/extra", null)]
+    [InlineData("POST", "ess/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/attachments/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e02/content", null)]
+    [InlineData("DELETE", "ess/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/attachments/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e02/content", null)]
+    [InlineData("GET", "ess/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/content", null)]
+    [InlineData("GET", "ess/feed/live/ticket", null)]
+    [InlineData("POST", "ess/feed/live/ticket/extra", null)]
+    public async Task Feed_route_forwards_only_listed_operations(string method, string catchAll, string? upstreamPath)
+    {
+        HttpRequestMessage? captured = null;
+        var handler = CreateHandler((request, _) =>
+        {
+            captured = request;
+            return JsonOk("{}");
+        });
+
+        var outcome = await handler.Handle(
+            new EssForward.Command(
+                Service: "hr",
+                CatchAll: catchAll,
+                Method: method,
+                QueryString: string.Empty,
+                ContentType: null,
+                Body: null,
+                ContentLength: null),
+            CancellationToken.None);
+
+        if (upstreamPath is null)
+        {
+            outcome.Should().BeOfType<EssForward.Failure>().Which.Status.Should().Be(404);
+            captured.Should().BeNull();
+            return;
+        }
+
+        await using var result = outcome.Should().BeOfType<EssForward.Upstream>().Which.Result;
+        captured!.RequestUri!.AbsolutePath.Should().Be(upstreamPath);
     }
 
     [Fact]
