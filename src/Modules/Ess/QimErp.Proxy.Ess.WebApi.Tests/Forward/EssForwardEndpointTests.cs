@@ -93,6 +93,7 @@ public class EssForwardEndpointTests : IClassFixture<EssInMemoryWebAppFactory>
     [InlineData("POST", "/workflow/workflow/return")]
     [InlineData("POST", "/iam/auth/2fa/enable")]
     [InlineData("GET", "/iam/tenants/me/modules")]
+    [InlineData("GET", "/iam/tenants/me/location/resolve?lat=5.6&lng=-0.2")]
     public async Task Platform_allow_new_paths(string method, string path)
     {
         using var client = CreateClient((_, _) => JsonOk("""{"isSuccess":true,"data":{}}"""));
@@ -164,8 +165,11 @@ public class EssForwardEndpointTests : IClassFixture<EssInMemoryWebAppFactory>
     }
 
     [Theory]
+    [InlineData("GET", "ess/feed/kudos/received", "/api/hr/feed/kudos/received")]
     [InlineData("GET", "ess/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/attachments/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e02/content", "/api/hr/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/attachments/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e02/content")]
     [InlineData("POST", "ess/feed/live/ticket", "/api/hr/feed/live/ticket")]
+    [InlineData("POST", "ess/feed/kudos/received", null)]
+    [InlineData("GET", "ess/feed/kudos/received/extra", null)]
     [InlineData("POST", "ess/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/attachments/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e02/content", null)]
     [InlineData("DELETE", "ess/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/attachments/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e02/content", null)]
     [InlineData("GET", "ess/feed/posts/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/content", null)]
