@@ -82,6 +82,17 @@ public static partial class ForwardResponseSanitizer
             return;
         }
 
+        if (type == "audio/mpeg" && upstream.StatusCode == StatusCodes.Status200OK
+            && HttpMethods.IsGet(httpContext.Request.Method)
+            && LearningNarrationPath().IsMatch(httpContext.Request.Path.Value ?? string.Empty))
+        {
+            response.StatusCode = upstream.StatusCode;
+            response.ContentType = type;
+            response.Headers.ContentDisposition = "inline";
+            await upstream.Body.CopyToAsync(response.Body, cancellationToken);
+            return;
+        }
+
         if (DownloadExtensions.ContainsKey(type) && upstream.StatusCode is >= 200 and < 300)
         {
             await WriteBinaryAsync(response, upstream, type, cancellationToken);
@@ -279,6 +290,9 @@ public static partial class ForwardResponseSanitizer
         var stem = dot > 0 ? cleaned[..dot] : cleaned;
         return $"{stem}.bin";
     }
+
+    [GeneratedRegex(@"\A/api/ess/learning/hr/learning/courses/ai-studio/audio/[0-9a-f]{16}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex LearningNarrationPath();
 
     [GeneratedRegex(@"[/+](?:x-)?(?:html|xml|javascript|ecmascript)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ScriptableType();
