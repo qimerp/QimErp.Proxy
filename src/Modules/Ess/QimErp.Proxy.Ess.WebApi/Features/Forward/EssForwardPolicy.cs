@@ -76,11 +76,6 @@ public static partial class EssForwardPolicy
             ["hr"] =
             [
                 Prefix("GET POST PUT DELETE", "/ess/feed"),
-                Prefix("POST", "/hr/admin/activities"),
-                Prefix("POST", "/hr/admin/bulk-operations"),
-                Prefix("GET", "/hr/admin/dashboard"),
-                Prefix("GET POST", "/hr/admin/data-consistency"),
-                Prefix("POST", "/hr/admin/workflow-actors"),
                 Prefix("POST", "/hr/ai"),
                 Exact("GET", $"/hr/company-events/{name}/ics"),
                 Prefix("GET POST PUT DELETE", "/hr/contributions"),
