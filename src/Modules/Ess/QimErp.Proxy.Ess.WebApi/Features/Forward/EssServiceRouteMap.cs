@@ -16,6 +16,9 @@ public static class EssServiceRouteMap
         ["iam"] = DownstreamClientNames.Iam,
         ["core"] = DownstreamClientNames.Iam,
         ["workflow"] = DownstreamClientNames.Workflow,
+        ["operations"] = DownstreamClientNames.Operations,
+        ["inventory"] = DownstreamClientNames.Operations,
+        ["project"] = DownstreamClientNames.Operations,
     };
 
     public static IReadOnlyCollection<string> Services => ClientByService.Keys;
