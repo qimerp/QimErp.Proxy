@@ -3,6 +3,7 @@ namespace QimErp.Proxy.Ess.WebApi.Clients;
 public interface IIamDownstreamClient
 {
     Task<Result<JsonElement>> GetMeAsync(CancellationToken cancellationToken = default);
+    Task<Result<JsonElement>> GetPermissionsAsync(CancellationToken cancellationToken = default);
 }
 
 public sealed class IamDownstreamClient(
@@ -15,4 +16,7 @@ public sealed class IamDownstreamClient(
 
     public Task<Result<JsonElement>> GetMeAsync(CancellationToken cancellationToken = default)
         => GetRawAsync(EssApiConstants.Downstream.IamMe, cancellationToken);
+
+    public Task<Result<JsonElement>> GetPermissionsAsync(CancellationToken cancellationToken = default)
+        => GetRawAsync(EssApiConstants.Downstream.IamPermissions, cancellationToken);
 }

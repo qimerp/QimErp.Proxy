@@ -24,7 +24,8 @@ public static class GetEssMe
                 companyScope);
             var response = await readCache.GetOrCreateAsync(
                 cacheKey,
-                ct => ComposeAsync(ct),
+                ComposeAsync,
+                shouldCache: static r => r.DegradedSections.Count == 0,
                 cancellationToken);
             return Result.WithSuccess(response);
         }

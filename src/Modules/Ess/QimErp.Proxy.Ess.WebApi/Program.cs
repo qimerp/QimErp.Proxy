@@ -1,5 +1,6 @@
 using Polly;
 using QimErp.Proxy.Shared.Http;
+using QimErp.Proxy.Shared.Telemetry;
 using QimErp.Shared.Common.ExceptionHandlers;
 using QimErp.Shared.Common.Security;
 
@@ -11,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 JwtSecretGuard.Ensure(builder.Configuration, builder.Environment);
 builder.Host.AddQFaceLogging();
 builder.AddQimErpOpenTelemetryDefaults();
+builder.Services.AddAnonymousRequestTelemetry();
 
 var configuration = builder.Configuration;
 var assembly = Assembly.GetExecutingAssembly();
@@ -64,7 +66,9 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseSwaggerDocumentation(title, version);
-app.UseSerilogRequestLogging();
+app.UseRouting();
+app.UseAnonymousRequestTelemetry();
+app.UseSerilogRequestLogging(AnonymousRequestTelemetry.ConfigureRequestLogging);
 app.UseAppSecurity(configuration);
 
 var essGroup = app.MapGroup("").RequireAuthorization();
