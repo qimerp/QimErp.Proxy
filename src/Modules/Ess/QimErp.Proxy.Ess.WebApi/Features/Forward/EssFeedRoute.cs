@@ -10,8 +10,9 @@ internal static class EssFeedRoute
 
     private static readonly Dictionary<string, Regex> PathsByMethod = new(StringComparer.Ordinal)
     {
-        ["GET"] = Pattern($"audiences|catch-up|follow-suggestions|follows|kudos/(?:received|trending)|muted-authors|questions|posts/{Id}(?:/attachments(?:/{Id}/(?:url|content))?)?"),
-        ["POST"] = Pattern($"page|audiences/count|catch-up/(?:mark|visit)|follows|live/ticket|muted-authors|questions(?:/{Id}/(?:answer|dismiss))?|posts(?:/{Id}/(?:attachments|pin|unpin|report))?"),
+        ["GET"] = Pattern($"audiences|catch-up|follow-suggestions|follows(?:/(?:summary|following|followers|discover|suggestions))?|kudos/(?:received|trending)|muted-authors|questions|posts/{Id}(?:/attachments(?:/{Id}/(?:url|content))?)?"),
+        ["POST"] = Pattern($"page|audiences/count|catch-up/(?:mark|visit)|follows(?:/(?:status|suggestions/{Id}/dismiss))?|live/ticket|muted-authors|questions(?:/{Id}/(?:answer|dismiss))?|posts(?:/{Id}/(?:attachments|pin|unpin|report))?"),
+        ["PUT"] = Pattern($"follows/{Id}"),
         ["DELETE"] = Pattern($"(?:follows|muted-authors)/{Id}|posts/{Id}(?:/attachments/{Id})?"),
     };
 
