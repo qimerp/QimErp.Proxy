@@ -9,6 +9,7 @@ public class EssForwardPolicyTests
     [InlineData("core", "GET", "/companies/me")]
     [InlineData("core", "GET", "/companies")]
     [InlineData("iam", "GET", "/tenants/me/reference")]
+    [InlineData("iam", "POST", "/tenants/me/reference/banks/resolve-account")]
     [InlineData("iam", "GET", "/tenants/me/modules")]
     [InlineData("iam", "GET", "/tenants/me/location/resolve")]
     [InlineData("iam", "GET", "/tenants/config/akwaaba")]
@@ -54,6 +55,10 @@ public class EssForwardPolicyTests
     [InlineData("iam", "GET", "/notifications/preferences")]
     [InlineData("iam", "PUT", "/notifications/preferences")]
     [InlineData("hr", "GET", "/hr/employees/me")]
+    [InlineData("hr", "DELETE", "/hr/employees/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/documents/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e02")]
+    [InlineData("hr", "GET", "/hr/employee-promotions")]
+    [InlineData("hr", "GET", "/hr/employee-transfers")]
+    [InlineData("hr", "GET", "/hr/settings/org-chart")]
     [InlineData("hr", "POST", "/hr/inbox/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/read")]
     [InlineData("hr", "GET", "/hr/company-events/123/ics")]
     [InlineData("hr", "GET", "/hr/company-events/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/ics")]
@@ -65,16 +70,30 @@ public class EssForwardPolicyTests
     [InlineData("hr", "POST", "/ess/feed/live/ticket")]
     [InlineData("leave", "POST", "/hr/leave/timeoff/request")]
     [InlineData("leave", "PATCH", "/hr/leave/timeoff/request/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/cancel")]
+    [InlineData("leave", "POST", "/hr/admin/leave-requests/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/approve")]
     [InlineData("leave", "POST", "/hr/leave/my/not-feeling-well")]
     [InlineData("leave", "POST", "/leave/my/not-feeling-well")]
     [InlineData("leave", "POST", "/files/upload")]
     [InlineData("payroll", "GET", "/payroll/dashboard/my-summary")]
     [InlineData("payroll", "GET", "/payroll/payslips/1/download")]
+    [InlineData("payroll", "GET", "/payroll/salary-structures/employee/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
     [InlineData("learning", "GET", "/hr/learning/transcripts/my")]
     [InlineData("performance", "PUT", "/hr/performance/reviews/1/self-review")]
     [InlineData("benefit", "GET", "/hr/benefit/dependents")]
+    [InlineData("benefit", "GET", "/hr/benefit/plans")]
+    [InlineData("benefit", "GET", "/hr/benefit/plans/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
+    [InlineData("benefit", "GET", "/hr/benefit/loans/my")]
+    [InlineData("benefit", "POST", "/hr/benefit/loans/my")]
+    [InlineData("benefit", "GET", "/hr/benefit/accommodations/my")]
+    [InlineData("benefit", "GET", "/hr/benefit/medical/eligibility")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/my")]
     [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/my/page")]
+    [InlineData("employee-engagement", "GET", "/hr/engagement/grievance-cases/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/messages")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/documents")]
     [InlineData("recruitment", "POST", "/hr/recruitment/job-requisitions/page")]
+    [InlineData("recruitment", "POST", "/hr/recruitment/jobs/page")]
+    [InlineData("recruitment", "GET", "/hr/recruitment/jobs/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
     [InlineData("survey", "POST", "/hr/surveys/responses/1/submit")]
     public void Allows_listed_request(string service, string method, string path)
     {
@@ -155,6 +174,32 @@ public class EssForwardPolicyTests
     [InlineData("learning", "GET", "/hr/learning/admin/demo")]
     [InlineData("performance", "POST", "/performance/admin/resync-workflow-definitions")]
     [InlineData("survey", "GET", "/hr/surveys-export")]
+    [InlineData("hr", "POST", "/hr/import")]
+    [InlineData("hr", "GET", "/hr/imports")]
+    [InlineData("hr", "PUT", "/hr/settings/org-chart")]
+    [InlineData("hr", "GET", "/hr/settings")]
+    [InlineData("hr", "GET", "/hr/onboarding-templates")]
+    [InlineData("hr", "GET", "/hr/offboarding-templates")]
+    [InlineData("hr", "DELETE", "/hr/employees")]
+    [InlineData("hr", "DELETE", "/hr/employees/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
+    [InlineData("leave", "GET", "/hr/admin/employees/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/leave-balance")]
+    [InlineData("leave", "POST", "/hr/admin/leave-requests/bulk-decide")]
+    [InlineData("leave", "POST", "/hr/leave/leave-admin/dashboard")]
+    [InlineData("leave", "POST", "/hr/leave-types")]
+    [InlineData("leave", "PUT", "/hr/leave-types/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
+    [InlineData("leave", "DELETE", "/hr/leave-types/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
+    [InlineData("payroll", "GET", "/payroll/salary-structures")]
+    [InlineData("payroll", "POST", "/payroll/salary-structures")]
+    [InlineData("payroll", "PUT", "/payroll/salary-structures/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
+    [InlineData("payroll", "DELETE", "/payroll/salary-structures/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/page")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/handler")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/hearing")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/outcome")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/close")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/investigation")]
+    [InlineData("employee-engagement", "POST", "/hr/engagement/grievance-cases/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/export")]
     [InlineData("unknown", "GET", "/hr/employees/me")]
     public void Refuses_unlisted_request(string service, string method, string path)
     {
@@ -203,14 +248,40 @@ public class EssForwardPolicyTests
     }
 
     [Fact]
-    public void Service_map_covers_twelve_services()
+    public void Service_map_covers_fifteen_services()
     {
-        EssServiceRouteMap.Services.Should().HaveCount(12);
+        EssServiceRouteMap.Services.Should().HaveCount(15);
         EssServiceRouteMap.IsReservedServiceName("me").Should().BeTrue();
         EssServiceRouteMap.IsReservedServiceName("home").Should().BeTrue();
         EssServiceRouteMap.TryGetClientName("hr", out var client).Should().BeTrue();
         client.Should().Be(DownstreamClientNames.People);
         EssServiceRouteMap.TryGetClientName("core", out var core).Should().BeTrue();
         core.Should().Be(DownstreamClientNames.Iam);
+        EssServiceRouteMap.TryGetClientName("operations", out var ops).Should().BeTrue();
+        ops.Should().Be(DownstreamClientNames.Operations);
+        EssServiceRouteMap.TryGetClientName("inventory", out var inv).Should().BeTrue();
+        inv.Should().Be(DownstreamClientNames.Operations);
+        EssServiceRouteMap.TryGetClientName("project", out var prj).Should().BeTrue();
+        prj.Should().Be(DownstreamClientNames.Operations);
+    }
+
+    [Fact]
+    public void Operations_routes_allow_only_self_service_endpoints()
+    {
+        var id = Guid.NewGuid().ToString("D");
+        EssForwardPolicy.AllowsRequest("operations", "GET", "/self-service/operations/access").Should().BeTrue();
+        EssForwardPolicy.AllowsRequest("inventory", "GET", "/inventory/requisitions").Should().BeTrue();
+        EssForwardPolicy.AllowsRequest("inventory", "POST", $"/inventory/requisitions/{id}/confirm-receipt").Should().BeTrue();
+        EssForwardPolicy.AllowsRequest("project", "GET", "/project/my-week").Should().BeTrue();
+        EssForwardPolicy.AllowsRequest("project", "PUT", "/project/my-week").Should().BeTrue();
+        EssForwardPolicy.AllowsRequest("project", "POST", "/project/my-week/submit").Should().BeTrue();
+        EssForwardPolicy.AllowsRequest("project", "GET", "/project/tasks/mine").Should().BeTrue();
+        EssForwardPolicy.AllowsRequest("project", "PATCH", $"/project/tasks/{id}/progress").Should().BeTrue();
+
+        // Admin-only Operations routes must stay blocked through ESS Proxy.
+        EssForwardPolicy.AllowsRequest("inventory", "PUT", "/inventory/settings/self-service").Should().BeFalse();
+        EssForwardPolicy.AllowsRequest("inventory", "POST", "/inventory/stock-adjustments").Should().BeFalse();
+        EssForwardPolicy.AllowsRequest("operations", "GET", "/pos/sessions").Should().BeFalse();
+        EssForwardPolicy.AllowsRequest("project", "DELETE", $"/project/tasks/{id}").Should().BeFalse();
     }
 }
