@@ -31,44 +31,33 @@ public static class GetEssMe
 
         private async Task<EssMeResponse> ComposeAsync(CancellationToken cancellationToken)
         {
+            var userTask = iamClient.GetMeAsync(cancellationToken);
+            var employeeTask = LoadEmployeeAsync(cancellationToken);
+            await Task.WhenAll(userTask, employeeTask);
+
+            var userResult = await userTask;
+            var employee = await employeeTask;
             var degraded = new List<string>();
-            JsonElement? user = null;
-            JsonElement? employee = null;
-
-            var meResult = await iamClient.GetMeAsync(cancellationToken);
-            if (meResult.IsSuccess)
-            {
-                user = meResult.Data;
-            }
-            else
-            {
+            if (!userResult.IsSuccess)
                 degraded.Add("user");
-            }
-
-            var employeeId = await currentEmployeeResolver.ResolveAsync(cancellationToken);
-            if (employeeId is { } resolvedEmployeeId)
-            {
-                var employeeResult = await peopleClient.GetEmployeeAsync(resolvedEmployeeId, cancellationToken);
-                if (employeeResult.IsSuccess)
-                {
-                    employee = employeeResult.Data;
-                }
-                else
-                {
-                    degraded.Add("employee");
-                }
-            }
-            else
-            {
+            if (employee is null)
                 degraded.Add("employee");
-            }
 
             return new EssMeResponse
             {
-                User = user,
+                User = userResult.IsSuccess ? userResult.Data : null,
                 Employee = employee,
                 DegradedSections = degraded
             };
+        }
+
+        private async Task<JsonElement?> LoadEmployeeAsync(CancellationToken cancellationToken)
+        {
+            var employeeId = await currentEmployeeResolver.ResolveAsync(cancellationToken);
+            if (employeeId is not { } id)
+                return null;
+            var result = await peopleClient.GetEmployeeAsync(id, cancellationToken);
+            return result.IsSuccess ? result.Data : null;
         }
     }
 }
