@@ -16,6 +16,7 @@ public class DownstreamOptions
     public string Learning { get; set; } = string.Empty;
     public string Recruitment { get; set; } = string.Empty;
     public string EmployeeEngagement { get; set; } = string.Empty;
+    public string Operations { get; set; } = string.Empty;
 
     /// <summary>Downstream HttpClient timeout (login can take 10-20s+ in dev).</summary>
     public int TimeoutSeconds { get; set; } = 90;
