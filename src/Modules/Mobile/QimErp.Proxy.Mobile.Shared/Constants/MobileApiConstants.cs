@@ -19,6 +19,7 @@ public static class MobileApiConstants
         public const string Surveys = "Mobile.Surveys";
         public const string Notifications = "Mobile.Notifications";
         public const string Audit = "Mobile.Audit";
+        public const string Voice = "Mobile.Voice";
     }
 
     public static class Url
@@ -48,6 +49,9 @@ public static class MobileApiConstants
         public const string TimeOffCalculate = $"{Base}/timeoff/calculate";
         public const string TimeOffTypes = $"{Base}/timeoff/types";
         public const string TimeOffRequest = $"{Base}/timeoff/request";
+        public const string TimeOffCancel = $"{Base}/timeoff/request/{{requestId:guid}}/cancel";
+        public const string TimeOffAmend = $"{Base}/timeoff/request/{{requestId:guid}}/amend";
+        public const string TimeOffNotFeelingWell = $"{Base}/time-off/not-feeling-well";
         public const string TimeOffPlanner = $"{Base}/timeoff/planner";
         public const string TimeOffHolidays = $"{Base}/timeoff/holidays";
         public const string TimeOffTravelMy = $"{Base}/timeoff/travel/my";
@@ -96,6 +100,11 @@ public static class MobileApiConstants
         public const string SurveysStartResponse = $"{Base}/surveys/responses";
         public const string SurveysSaveProgress = $"{Base}/surveys/responses/{{id}}";
         public const string SurveysSubmitResponse = $"{Base}/surveys/responses/{{id}}/submit";
+        public const string SurveysAnonymousSave = $"{Base}/surveys/{{surveyId:guid}}/responses/anonymous";
+        public const string SurveysAnonymousSubmit = $"{Base}/surveys/{{surveyId:guid}}/responses/anonymous/submit";
+        public const string VoiceGrievances = $"{Base}/voice/grievances";
+        public const string VoiceGrievanceDetail = $"{Base}/voice/grievances/{{id:guid}}";
+        public const string VoiceGrievanceMessages = $"{Base}/voice/grievances/{{id:guid}}/messages";
         public const string NotificationsPage = $"{Base}/notifications/page";
         public const string NotificationsUnreadCount = $"{Base}/notifications/unread-count";
         public const string NotificationMarkRead = $"{Base}/notifications/{{id:guid}}/read";
@@ -126,6 +135,12 @@ public static class MobileApiConstants
         public const string SurveysStartResponse = "api/hr/surveys/responses";
         public const string SurveysSaveProgress = "api/hr/surveys/responses/{0}";
         public const string SurveysSubmitResponse = "api/hr/surveys/responses/{0}/submit";
+        public const string SurveysAnonymousSave = "api/hr/surveys/responses/anonymous";
+        public const string SurveysAnonymousSubmit = "api/hr/surveys/responses/anonymous/submit";
+        public const string GrievanceMyPage = "api/hr/engagement/grievance-cases/my/page";
+        public const string GrievanceRaiseMy = "api/hr/engagement/grievance-cases/my";
+        public const string GrievanceDetail = "api/hr/engagement/grievance-cases/{0}";
+        public const string GrievanceMessages = "api/hr/engagement/grievance-cases/{0}/messages";
         public const string NotificationsInboxPage = "api/notifications/inbox/page";
         public const string NotificationsInboxUnreadCount = "api/notifications/inbox/unread-count";
         public const string NotificationsInboxMarkRead = "api/notifications/inbox/{0}/read";
@@ -166,6 +181,9 @@ public static class MobileApiConstants
         public const string LeaveCalculate = "api/hr/leave/timeoff/calculate";
         public const string LeaveTypes = "api/hr/leave-types";
         public const string LeaveRequest = "api/hr/leave/timeoff/request";
+        public const string LeaveCancel = "api/hr/leave/timeoff/request/{0}/cancel";
+        public const string LeaveAmend = "api/hr/leave/timeoff/request/{0}/amend";
+        public const string LeaveNotFeelingWell = "api/leave/my/not-feeling-well";
         public const string LeavePlanner = "api/hr/leave/leave-planner";
         public const string LeaveHolidays = "api/hr/leave/holidays";
         public const string LeaveTravelMyPage = "api/hr/leave/travel-permissions/my/page";

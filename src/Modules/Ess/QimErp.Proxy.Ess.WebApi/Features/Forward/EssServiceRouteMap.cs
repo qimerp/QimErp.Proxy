@@ -28,5 +28,6 @@ public static class EssServiceRouteMap
 
     public static bool IsReservedServiceName(string service)
         => service.Equals("me", StringComparison.OrdinalIgnoreCase)
-           || service.Equals("home", StringComparison.OrdinalIgnoreCase);
+           || service.Equals("home", StringComparison.OrdinalIgnoreCase)
+           || service.Equals("feed", StringComparison.OrdinalIgnoreCase);
 }

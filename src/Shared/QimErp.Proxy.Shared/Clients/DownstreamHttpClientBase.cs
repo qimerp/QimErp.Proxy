@@ -96,6 +96,11 @@ public abstract class DownstreamHttpClientBase(
         return await SendAsync<JsonElement>(HttpMethod.Put, relativeUrl, body, cancellationToken);
     }
 
+    protected async Task<Result<JsonElement>> PatchRawAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
+    {
+        return await SendAsync<JsonElement>(HttpMethod.Patch, relativeUrl, body, cancellationToken);
+    }
+
     protected async Task<Result<JsonElement>> PostFormRawAsync(
         string relativeUrl,
         IReadOnlyDictionary<string, object?> fields,

@@ -151,6 +151,8 @@ public class EssForwardPolicyTests
     [InlineData("iam", "PUT", "/notifications/rules")]
     [InlineData("iam", "DELETE", "/notifications/rules/override")]
     [InlineData("iam", "GET", "/notifications/inbox/page")]
+    [InlineData("iam", "POST", "/notifications/inbox/other")]
+    [InlineData("iam", "POST", "/notifications/inbox/not-a-guid/read")]
     [InlineData("iam", "DELETE", "/notifications/preferences")]
     [InlineData("iam", "GET", "/notifications/live/ticket")]
     [InlineData("leave", "GET", "/leave/my/not-feeling-well")]
@@ -253,6 +255,7 @@ public class EssForwardPolicyTests
         EssServiceRouteMap.Services.Should().HaveCount(15);
         EssServiceRouteMap.IsReservedServiceName("me").Should().BeTrue();
         EssServiceRouteMap.IsReservedServiceName("home").Should().BeTrue();
+        EssServiceRouteMap.IsReservedServiceName("feed").Should().BeTrue();
         EssServiceRouteMap.TryGetClientName("hr", out var client).Should().BeTrue();
         client.Should().Be(DownstreamClientNames.People);
         EssServiceRouteMap.TryGetClientName("core", out var core).Should().BeTrue();

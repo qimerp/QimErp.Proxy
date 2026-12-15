@@ -82,7 +82,12 @@ public class MobileNotificationActionsEndpoint : ICarterModule
         app.MapPost(MobileApiConstants.Url.NotificationsReadAll,
                 [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    var body = await GetMobileNotifications.ReadBodyOrEmptyObjectAsync(httpRequest, cancellationToken);
+                    var (ok, body, error) = await GetMobileNotifications.TryReadBodyOrEmptyObjectAsync(httpRequest, cancellationToken);
+                    if (!ok)
+                    {
+                        return error!;
+                    }
+
                     var command = new MarkAllMobileNotificationsRead.Command { Body = body };
                     return (await sender.Send(command, cancellationToken)).ToIResult();
                 })

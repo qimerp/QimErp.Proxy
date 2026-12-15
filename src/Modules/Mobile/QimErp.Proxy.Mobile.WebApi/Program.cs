@@ -11,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 JwtSecretGuard.Ensure(builder.Configuration, builder.Environment);
 builder.Host.AddQFaceLogging();
 builder.AddQimErpOpenTelemetryDefaults();
+builder.Services.AddAnonymousRequestTelemetry();
 
 var configuration = builder.Configuration;
 var assembly = Assembly.GetExecutingAssembly();
@@ -44,6 +45,7 @@ builder.Services.ConfigureHttpClientDefaults(http =>
 
 builder.Services.AddSwaggerDocumentation(assembly, title, version, description);
 builder.Services.AddProxyMobileShared(configuration);
+builder.Services.AddProxyReadCache(configuration);
 builder.Services.AddCoreServices(configuration, assembly);
 
 // IAM tokens carry no employeeId claim; resolve once per request from People.
@@ -68,7 +70,9 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseSwaggerDocumentation(title, version);
-app.UseSerilogRequestLogging();
+app.UseRouting();
+app.UseAnonymousRequestTelemetry();
+app.UseSerilogRequestLogging(AnonymousRequestTelemetry.ConfigureRequestLogging);
 app.UseAppSecurity(configuration);
 
 // Map only this assembly's Carter modules; global MapCarter() scans shared modules (e.g. EntityCodes) unbound here.

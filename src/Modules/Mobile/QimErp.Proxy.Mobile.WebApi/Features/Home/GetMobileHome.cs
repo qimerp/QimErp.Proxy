@@ -4,6 +4,8 @@ namespace QimErp.Proxy.Mobile.WebApi.Features.Home;
 
 public static class GetMobileHome
 {
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
+
     public class Query : IRequest<Result<MobileHomeResponse>> { }
 
     public class Handler(
@@ -11,26 +13,32 @@ public static class GetMobileHome
         ILeaveDownstreamClient leaveClient,
         IWorkflowDownstreamClient workflowClient,
         IPayrollDownstreamClient payrollClient,
-        ICurrentEmployeeResolver currentEmployeeResolver)
+        ICurrentEmployeeResolver currentEmployeeResolver,
+        IProxyReadCache readCache,
+        ICurrentUserService currentUser,
+        IHttpContextAccessor httpContextAccessor)
         : IRequestHandler<Query, Result<MobileHomeResponse>>
     {
         public async Task<Result<MobileHomeResponse>> Handle(Query request, CancellationToken cancellationToken)
         {
-            var employeeId = await currentEmployeeResolver.ResolveAsync(cancellationToken);
+            var companyScope = ProxyReadCacheKeys.ResolveCompanyScope(httpContextAccessor.HttpContext);
+            var cacheKey = ProxyReadCacheKeys.MobileHome(
+                currentUser.GetTenantId(),
+                currentUser.GetUserId(),
+                companyScope);
 
-            Task<(string Section, JsonElement? Data, bool Failed)> essHomeTask;
-            if (employeeId is { } resolvedEmployeeId)
-            {
-                essHomeTask = TrySectionAsync(
-                    performanceClient.GetEssHomeAsync(resolvedEmployeeId, cancellationToken),
-                    "essHome",
-                    cancellationToken);
-            }
-            else
-            {
-                essHomeTask = Task.FromResult<(string, JsonElement?, bool)>(("essHome", null, true));
-            }
+            var response = await readCache.GetOrCreateAsync(
+                cacheKey,
+                ComposeAsync,
+                CacheTtl,
+                cancellationToken,
+                shouldCache: static r => r.DegradedSections.Count == 0);
+            return Result.WithSuccess(response);
+        }
 
+        private async Task<MobileHomeResponse> ComposeAsync(CancellationToken cancellationToken)
+        {
+            var essHomeTask = ResolveEssHomeAsync(cancellationToken);
             var leaveTask = TrySectionAsync(
                 leaveClient.GetBalanceAsync(cancellationToken), "leaveBalance", cancellationToken);
             var workflowTask = TrySectionAsync(
@@ -43,14 +51,51 @@ public static class GetMobileHome
             var degraded = sections.Where(s => s.Failed).Select(s => s.Section).ToList();
             var bySection = sections.ToDictionary(s => s.Section, s => s.Data);
 
-            return Result.WithSuccess(new MobileHomeResponse
+            return new MobileHomeResponse
             {
                 EssHome = bySection.GetValueOrDefault("essHome"),
                 LeaveBalance = bySection.GetValueOrDefault("leaveBalance"),
                 PendingApprovals = bySection.GetValueOrDefault("pendingApprovals"),
                 PayrollSummary = bySection.GetValueOrDefault("payrollSummary"),
                 DegradedSections = degraded
-            });
+            };
+        }
+
+        private async Task<(string Section, JsonElement? Data, bool Failed)> ResolveEssHomeAsync(
+            CancellationToken cancellationToken)
+        {
+            Guid? employeeId;
+            try
+            {
+                employeeId = await currentEmployeeResolver.ResolveAsync(cancellationToken)
+                    .WaitAsync(TimeSpan.FromSeconds(8), cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (TimeoutException)
+            {
+                return ("essHome", null, true);
+            }
+            catch (TaskCanceledException)
+            {
+                return ("essHome", null, true);
+            }
+            catch (HttpRequestException)
+            {
+                return ("essHome", null, true);
+            }
+
+            if (employeeId is not { } resolvedEmployeeId)
+            {
+                return ("essHome", null, true);
+            }
+
+            return await TrySectionAsync(
+                performanceClient.GetEssHomeAsync(resolvedEmployeeId, cancellationToken),
+                "essHome",
+                cancellationToken);
         }
 
         private static async Task<(string Section, JsonElement? Data, bool Failed)> TrySectionAsync(
@@ -61,7 +106,7 @@ public static class GetMobileHome
             try
             {
                 var result = await task.WaitAsync(TimeSpan.FromSeconds(8), cancellationToken);
-                if (result.IsSuccess)
+                if (result is { IsSuccess: true })
                 {
                     return (section, result.Data, false);
                 }

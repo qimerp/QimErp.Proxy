@@ -17,6 +17,8 @@ public static class ServiceCollectionExtensions
         RegisterClient(services, DownstreamClientNames.Benefit, options.Benefit, options.TimeoutSeconds);
         RegisterClient(services, DownstreamClientNames.Surveys, options.Surveys, options.TimeoutSeconds);
         RegisterClient(services, DownstreamClientNames.Notifications, options.Notifications, options.TimeoutSeconds);
+        var engagementUrl = string.IsNullOrWhiteSpace(options.EmployeeEngagement) ? options.People : options.EmployeeEngagement;
+        RegisterClient(services, DownstreamClientNames.EmployeeEngagement, engagementUrl, options.TimeoutSeconds);
 
         services.AddScoped<IPlatformDownstreamClient, PlatformDownstreamClient>();
         services.AddScoped<IPeopleDownstreamClient, PeopleDownstreamClient>();
@@ -27,6 +29,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBenefitDownstreamClient, BenefitDownstreamClient>();
         services.AddScoped<ISurveysDownstreamClient, SurveysDownstreamClient>();
         services.AddScoped<INotificationsDownstreamClient, NotificationsDownstreamClient>();
+        services.AddScoped<IEmployeeEngagementDownstreamClient, EmployeeEngagementDownstreamClient>();
 
         return services;
     }
