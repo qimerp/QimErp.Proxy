@@ -24,9 +24,28 @@ public static class EssForward
     public sealed partial class Handler(
         DownstreamRawForwarder forwarder,
         ICurrentUserService currentUser,
+        IProxyReadCache readCache,
+        IHttpContextAccessor httpContextAccessor,
         ILogger<Handler> logger)
         : IRequestHandler<Command, Outcome>
     {
+        private static readonly HashSet<string> EssHomeInvalidatingServices = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "workflow",
+            "leave",
+            "payroll",
+            "performance",
+            "hr",
+            "employee-engagement",
+        };
+
+        private static readonly HashSet<string> ReadOnlyPostPaths = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "/hr/feed/follows/status",
+            "/hr/feed/live/ticket",
+            "/workflow/preflight",
+        };
+
         private static readonly Regex RequestContentType =
             new(@"^(application/json|multipart/form-data)(?:;[^\r\n]*)?$",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -129,6 +148,14 @@ public static class EssForward
                     relativeUrl,
                     content,
                     timeoutCts.Token);
+
+                if (!method.Equals("GET", StringComparison.Ordinal)
+                    && !IsReadOnlyPost(method, path)
+                    && result.StatusCode is >= 200 and < 300)
+                {
+                    await TryInvalidateReadCacheAsync(request.Service, method, path, cancellationToken);
+                }
+
                 return new Upstream(result);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -144,6 +171,94 @@ public static class EssForward
             finally
             {
                 content?.Dispose();
+            }
+        }
+
+        private async Task TryInvalidateReadCacheAsync(
+            string service,
+            string method,
+            string upstreamPath,
+            CancellationToken cancellationToken)
+        {
+            var isHomeService = EssHomeInvalidatingServices.Contains(service);
+            var isHrService = service.Equals("hr", StringComparison.OrdinalIgnoreCase);
+            var isFeedWrite = isHrService
+                && (upstreamPath.Equals("/hr/feed", StringComparison.OrdinalIgnoreCase)
+                    || upstreamPath.StartsWith("/hr/feed/", StringComparison.OrdinalIgnoreCase));
+            var isProfileOrHrWrite = (isHrService && !isFeedWrite)
+                || (service.Equals("iam", StringComparison.OrdinalIgnoreCase)
+                    && upstreamPath.StartsWith("/auth/users/me/", StringComparison.OrdinalIgnoreCase));
+
+            if (!isHomeService && !isProfileOrHrWrite)
+            {
+                return;
+            }
+
+            var tenantId = currentUser.GetTenantId();
+            var userId = currentUser.GetUserId();
+            if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(userId))
+            {
+                return;
+            }
+
+            var companyScope = ProxyReadCacheKeys.ResolveCompanyScope(httpContextAccessor.HttpContext);
+            string[] scopes = companyScope.StartsWith("id:", StringComparison.OrdinalIgnoreCase)
+                ? [companyScope, ProxyReadCacheKeys.DefaultCompanyScope, ProxyReadCacheKeys.AllCompanies]
+                : [companyScope];
+
+            foreach (var scope in scopes)
+            {
+                if (isHomeService)
+                {
+                    await BestEffortRemoveAsync(
+                        ProxyReadCacheKeys.EssHome(tenantId, userId, scope),
+                        service,
+                        method,
+                        cancellationToken);
+                }
+
+                if (isProfileOrHrWrite)
+                {
+                    await BestEffortRemoveAsync(
+                        ProxyReadCacheKeys.EssMe(tenantId, userId, scope),
+                        service,
+                        method,
+                        cancellationToken);
+                }
+
+                if (isFeedWrite)
+                {
+                    await BestEffortRemoveAsync(
+                        ProxyReadCacheKeys.EssFeedBootstrap(tenantId, userId, scope),
+                        service,
+                        method,
+                        cancellationToken);
+                }
+            }
+        }
+
+        private static bool IsReadOnlyPost(string method, string upstreamPath)
+            => method.Equals("POST", StringComparison.Ordinal)
+                && (upstreamPath.EndsWith("/page", StringComparison.OrdinalIgnoreCase)
+                    || ReadOnlyPostPaths.Contains(upstreamPath));
+
+        private async Task BestEffortRemoveAsync(
+            string cacheKey,
+            string service,
+            string method,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                await readCache.RemoveAsync(cacheKey, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(
+                    ex,
+                    "Ess forward read-cache invalidation failed for {Service} {Method}",
+                    service,
+                    method);
             }
         }
 
