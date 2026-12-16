@@ -24,9 +24,9 @@ public static class GetMobileTeamReviews
                     code: "400");
             }
 
-            object body = request.Body.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
-                ? new { }
-                : JsonSerializer.Deserialize<object>(request.Body.GetRawText())!;
+            object body = request.Body.ValueKind is JsonValueKind.Object
+                ? request.Body
+                : new { };
 
             return await performanceClient.GetTeamReviewsAsync(employeeId.Value, body, cancellationToken);
         }

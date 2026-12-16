@@ -52,7 +52,61 @@ public static partial class EssForwardPolicy
         }
 
         var verb = method.ToUpperInvariant();
+        if (IsHrAdministrationRoute(service, verb, path))
+        {
+            return false;
+        }
+
         return rules.Any(rule => rule.Methods.Contains(verb) && rule.Path.IsMatch(path));
+    }
+
+    public static bool IsHrAdministrationRoute(string service, string method, string path)
+    {
+        var verb = method.ToUpperInvariant();
+
+        if (HrAdminPrefix().IsMatch(path))
+        {
+            if (service.Equals("leave", StringComparison.OrdinalIgnoreCase)
+                && verb == "POST"
+                && AllowedLeaveAdminAction().IsMatch(path))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        if (HrAdminWritePrefix().IsMatch(path))
+        {
+            return true;
+        }
+
+        if (verb is "POST" or "PUT" or "DELETE" && HrEmployeesRoot().IsMatch(path))
+        {
+            return true;
+        }
+
+        if (verb != "GET" && ReadOnlyHrCatalogRoute().IsMatch(path))
+        {
+            return true;
+        }
+
+        if (verb == "POST" && HrAdminNewsMutation().IsMatch(path))
+        {
+            return true;
+        }
+
+        if (verb == "DELETE" && HrAdminNewsDelete().IsMatch(path))
+        {
+            return true;
+        }
+
+        if (verb != "GET" && AppStoreInstallPrefix().IsMatch(path))
+        {
+            return true;
+        }
+
+        return false;
     }
 
     public static string? TenantConfigDomain(string service, string path)
@@ -88,8 +142,8 @@ public static partial class EssForwardPolicy
                 Prefix("PATCH", "/hr/dashboard/onboarding"),
                 Prefix("GET", "/hr/dashboard/upcoming-events"),
                 Prefix("GET POST PUT DELETE", "/hr/emergency-contacts"),
-                Prefix("POST PUT DELETE", "/hr/employee-job-statuses"),
-                Prefix("GET POST PUT", "/hr/employee-promotions"),
+                Exact("POST", "/hr/employee-job-statuses/page"),
+                Prefix("GET", "/hr/employee-promotions"),
                 Prefix("GET", "/hr/employee-transfers"),
                 Prefix("GET POST PUT", "/hr/employees"),
                 new("DELETE", $"^/hr/employees/{guid}/(?:emergency-contacts|dependants|next-of-kins|beneficiaries|educational-qualifications|certifications|trainings|documents)/{guid}$"),
@@ -107,7 +161,7 @@ public static partial class EssForwardPolicy
                 Exact("POST", "/hr/job-statuses/page"),
                 Prefix("GET", "/hr/job-titles"),
                 Exact("POST", "/hr/job-titles/page"),
-                Prefix("GET POST PUT DELETE", "/hr/news"),
+                Prefix("GET POST PUT", "/hr/news"),
                 Prefix("GET POST PATCH DELETE", "/hr/offboarding"),
                 Prefix("GET POST PATCH", "/hr/onboarding"),
                 Prefix("GET", "/hr/org"),
@@ -372,4 +426,28 @@ public static partial class EssForwardPolicy
 
     [GeneratedRegex(@"^/performance/admin/resync-workflow-definitions(?:/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AnonymousPerformanceResync();
+
+    [GeneratedRegex(@"^/hr/admin(?:/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HrAdminPrefix();
+
+    [GeneratedRegex(@"^/hr/admin/leave-requests/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(?:approve|reject|cancel)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AllowedLeaveAdminAction();
+
+    [GeneratedRegex(@"^/hr/(?:employee/quick|employee/terminate|employees/bulk)(?:/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HrAdminWritePrefix();
+
+    [GeneratedRegex(@"^/hr/employees$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HrEmployeesRoot();
+
+    [GeneratedRegex(@"^/hr/(?:job-statuses|job-titles|organizational-units|ranks|stations)(?:/(?!page$).*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ReadOnlyHrCatalogRoute();
+
+    [GeneratedRegex(@"^/hr/news/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/(?:publish|unpublish|pin|unpin)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HrAdminNewsMutation();
+
+    [GeneratedRegex(@"^/hr/news(?:/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HrAdminNewsDelete();
+
+    [GeneratedRegex(@"^/app-store/install(?:/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AppStoreInstallPrefix();
 }

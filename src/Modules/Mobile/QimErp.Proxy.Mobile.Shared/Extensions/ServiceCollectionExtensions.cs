@@ -1,3 +1,5 @@
+using QimErp.Proxy.Shared.Extensions;
+
 namespace QimErp.Proxy.Mobile.Shared.Extensions;
 
 public static class ServiceCollectionExtensions
@@ -8,17 +10,17 @@ public static class ServiceCollectionExtensions
         var options = configuration.GetSection(DownstreamOptions.SectionName).Get<DownstreamOptions>()
                       ?? new DownstreamOptions();
 
-        RegisterClient(services, DownstreamClientNames.Platform, options.Iam, options.TimeoutSeconds);
-        RegisterClient(services, DownstreamClientNames.People, options.People, options.TimeoutSeconds);
-        RegisterClient(services, DownstreamClientNames.Leave, options.Leave, options.TimeoutSeconds);
-        RegisterClient(services, DownstreamClientNames.Payroll, options.Payroll, options.TimeoutSeconds);
-        RegisterClient(services, DownstreamClientNames.Performance, options.Performance, options.TimeoutSeconds);
-        RegisterClient(services, DownstreamClientNames.Workflow, options.Workflow, options.TimeoutSeconds);
-        RegisterClient(services, DownstreamClientNames.Benefit, options.Benefit, options.TimeoutSeconds);
-        RegisterClient(services, DownstreamClientNames.Surveys, options.Surveys, options.TimeoutSeconds);
-        RegisterClient(services, DownstreamClientNames.Notifications, options.Notifications, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.Platform, options.Iam, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.People, options.People, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.Leave, options.Leave, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.Payroll, options.Payroll, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.Performance, options.Performance, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.Workflow, options.Workflow, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.Benefit, options.Benefit, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.Surveys, options.Surveys, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.Notifications, options.Notifications, options.TimeoutSeconds);
         var engagementUrl = string.IsNullOrWhiteSpace(options.EmployeeEngagement) ? options.People : options.EmployeeEngagement;
-        RegisterClient(services, DownstreamClientNames.EmployeeEngagement, engagementUrl, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.EmployeeEngagement, engagementUrl, options.TimeoutSeconds);
 
         services.AddScoped<IPlatformDownstreamClient, PlatformDownstreamClient>();
         services.AddScoped<IPeopleDownstreamClient, PeopleDownstreamClient>();
@@ -32,18 +34,5 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEmployeeEngagementDownstreamClient, EmployeeEngagementDownstreamClient>();
 
         return services;
-    }
-
-    private static void RegisterClient(IServiceCollection services, string name, string baseUrl, int timeoutSeconds)
-    {
-        services.AddHttpClient(name, client =>
-        {
-            if (!string.IsNullOrWhiteSpace(baseUrl))
-            {
-                client.BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/");
-            }
-
-            client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
-        });
     }
 }

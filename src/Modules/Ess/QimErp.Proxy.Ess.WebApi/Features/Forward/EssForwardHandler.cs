@@ -128,8 +128,14 @@ public static class EssForward
                     content = new ByteArrayContent(buffered);
                     if (!string.IsNullOrWhiteSpace(request.ContentType))
                     {
-                        content.Headers.ContentType = MediaTypeHeaderValue.Parse(request.ContentType);
-                        isMultipart = request.ContentType.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase);
+                        if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var parsedContentType))
+                        {
+                            content.Dispose();
+                            return new Failure(415, "Unsupported request content type.");
+                        }
+
+                        content.Headers.ContentType = parsedContentType;
+                        isMultipart = parsedContentType.MediaType?.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase) == true;
                     }
                 }
             }

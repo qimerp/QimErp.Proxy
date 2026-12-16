@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
+using QimErp.Proxy.Shared.Clients;
 
 namespace QimErp.Proxy.Shared.Caching;
 
@@ -10,8 +11,8 @@ public static partial class ProxyReadCacheKeys
     public const string DefaultCompanyScope = "default";
     public const string AllCompanies = "scope:all";
 
-    public static string CurrentEmployee(string tenantId, string userId)
-        => $"proxy:current-employee:{tenantId}:{userId}";
+    public static string CurrentEmployee(string tenantId, string userId, string companyScope)
+        => $"proxy:current-employee:{tenantId}:{userId}:{NormalizeCompanyScope(companyScope)}";
 
     public static string EssMe(string tenantId, string userId, string companyScope)
         => $"proxy:ess:me:{tenantId}:{userId}:{NormalizeCompanyScope(companyScope)}";
@@ -84,38 +85,24 @@ public static partial class ProxyReadCacheKeys
 
     public static string ResolveCompanyScope(HttpContext? httpContext)
     {
-        if (httpContext is null)
+        if (httpContext?.User?.Identity?.IsAuthenticated != true)
         {
             return DefaultCompanyScope;
         }
 
-        if (httpContext.Request.Headers.TryGetValue("X-Company-Id", out var companyId)
-            && !string.IsNullOrWhiteSpace(companyId))
+        DownstreamCallerHeaders.ResolveAuthorizedCompanyHeaders(
+            httpContext,
+            out var authorizedCompanyId,
+            out var authorizedCompanyScope);
+
+        if (!string.IsNullOrWhiteSpace(authorizedCompanyId))
         {
-            var rawId = companyId.ToString().Trim();
-            return Guid.TryParse(rawId, out var parsedId)
-                ? $"id:{parsedId:D}"
-                : DefaultCompanyScope;
+            return $"id:{authorizedCompanyId}";
         }
 
-        if (httpContext.Request.Headers.TryGetValue("X-Company-Scope", out var companyScope)
-            && !string.IsNullOrWhiteSpace(companyScope))
+        if (!string.IsNullOrWhiteSpace(authorizedCompanyScope))
         {
-            var rawScope = companyScope.ToString().Trim();
-            if (rawScope.Equals("all", StringComparison.OrdinalIgnoreCase))
-            {
-                return AllCompanies;
-            }
-
-            if (Guid.TryParse(rawScope, out var parsedScopeId))
-            {
-                return $"id:{parsedScopeId:D}";
-            }
-
-            var lowered = rawScope.ToLowerInvariant();
-            return SafeScopeToken().IsMatch(lowered)
-                ? $"scope:{lowered}"
-                : DefaultCompanyScope;
+            return NormalizeCompanyScope(authorizedCompanyScope);
         }
 
         return DefaultCompanyScope;

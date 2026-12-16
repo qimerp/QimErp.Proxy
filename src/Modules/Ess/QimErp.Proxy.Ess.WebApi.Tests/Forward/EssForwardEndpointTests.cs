@@ -276,6 +276,65 @@ public class EssForwardEndpointTests : IClassFixture<EssInMemoryWebAppFactory>
     }
 
     [Fact]
+    public async Task Rejects_unauthorized_company_id_and_strips_unauthorized_company_scope_at_edge()
+    {
+        var allowedCompany = "11111111-1111-4111-8111-111111111111";
+        var foreignCompany = "22222222-2222-4222-8222-222222222222";
+        HttpRequestMessage? captured = null;
+        using var client = CreateClient((request, _) =>
+        {
+            captured = request;
+            return JsonOk("""{"isSuccess":true,"data":{}}""");
+        });
+        client.DefaultRequestHeaders.Authorization = EssTestAuth.Bearer(
+            companyScope: "list",
+            companyIds: allowedCompany);
+
+        using var deniedRequest = new HttpRequestMessage(HttpMethod.Get, $"{EssApiConstants.Url.Base}/hr/hr/employees/me");
+        deniedRequest.Headers.Add("X-Company-Id", foreignCompany);
+        var deniedResponse = await client.SendAsync(deniedRequest);
+        deniedResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        captured.Should().BeNull();
+
+        using var strippedScopeRequest = new HttpRequestMessage(HttpMethod.Get, $"{EssApiConstants.Url.Base}/hr/hr/employees/me");
+        strippedScopeRequest.Headers.Add("X-Company-Scope", foreignCompany);
+        var strippedResponse = await client.SendAsync(strippedScopeRequest);
+        strippedResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        captured.Should().NotBeNull();
+        captured!.Headers.Contains("X-Company-Scope").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Malformed_content_type_returns_415_instead_of_500()
+    {
+        var handler = CreateHandler((_, _) => JsonOk("{}"));
+        var outcome = await handler.Handle(
+            new EssForward.Command(
+                Service: "workflow",
+                CatchAll: "workflow/approve",
+                Method: "POST",
+                QueryString: string.Empty,
+                ContentType: "application/json; charset=utf-8; bad==param",
+                Body: new MemoryStream(Encoding.UTF8.GetBytes("{}")),
+                ContentLength: 2),
+            CancellationToken.None);
+
+        outcome.Should().BeOfType<EssForward.Failure>()
+            .Which.Status.Should().Be(415);
+    }
+
+    [Fact]
+    public async Task Oversized_json_response_is_rejected_with_502()
+    {
+        var oversized = new string('a', (int)QimErp.Proxy.Shared.Http.ForwardResponseSanitizer.MaxJsonResponseBytes + 32);
+        using var client = CreateClient((_, _) => JsonOk($"{{\"data\":\"{oversized}\"}}"));
+        client.DefaultRequestHeaders.Authorization = EssTestAuth.Bearer();
+
+        var response = await client.GetAsync($"{EssApiConstants.Url.Base}/hr/hr/employees/me");
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
     public async Task Successful_workflow_approve_evicts_caller_ess_home_cache_key()
     {
         var readCache = new Mock<IProxyReadCache>();
@@ -536,6 +595,10 @@ public class EssForwardEndpointTests : IClassFixture<EssInMemoryWebAppFactory>
         var httpContext = new DefaultHttpContext();
         if (!string.IsNullOrWhiteSpace(companyId))
         {
+            httpContext.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            [
+                new System.Security.Claims.Claim("companyScope", "all"),
+            ], "Bearer"));
             httpContext.Request.Headers["X-Company-Id"] = companyId;
         }
 

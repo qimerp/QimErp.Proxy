@@ -12,7 +12,9 @@ internal static class EssTestAuth
     public static AuthenticationHeaderValue Bearer(
         string domainName = "umat",
         string tenantId = "tenant-a",
-        string userId = "user-a")
+        string userId = "user-a",
+        string? companyScope = "all",
+        string? companyIds = null)
     {
         var claims = new List<Claim>
         {
@@ -23,6 +25,16 @@ internal static class EssTestAuth
             new("tenantId", tenantId),
             new("domainName", domainName),
         };
+
+        if (!string.IsNullOrWhiteSpace(companyScope))
+        {
+            claims.Add(new Claim("companyScope", companyScope));
+        }
+
+        if (!string.IsNullOrWhiteSpace(companyIds))
+        {
+            claims.Add(new Claim("companyIds", companyIds));
+        }
 
         var token = TokenGenerator.GenerateToken(
             issuer: "https://qimerp.com",

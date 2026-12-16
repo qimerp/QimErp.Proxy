@@ -38,6 +38,7 @@ public class LoginMobileEndpoint : ICarterModule
         app.MapPost(MobileApiConstants.Url.AuthLogin,
                 [AllowAnonymous] async ([FromBody] LoginMobile.Command command, ISender sender, CancellationToken cancellationToken) =>
                     (await sender.Send(command, cancellationToken)).ToIResult())
+            .RequireRateLimiting(MobileApiConstants.RateLimiting.AnonymousAuthPolicy)
             .WithTags(MobileApiConstants.Tags.Auth)
             .WithName("MobileLogin")
             .WithSummary("Mobile ESS login");

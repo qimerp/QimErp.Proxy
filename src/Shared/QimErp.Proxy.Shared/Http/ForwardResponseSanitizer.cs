@@ -6,6 +6,9 @@ namespace QimErp.Proxy.Shared.Http;
 
 public static partial class ForwardResponseSanitizer
 {
+    public const long MaxJsonResponseBytes = 10 * 1024 * 1024;
+    private const int MaxJsonDepth = 64;
+
     private static readonly HashSet<int> NullBodyStatuses = [204, 205, 304];
 
     private static readonly Dictionary<string, string[]> DownloadExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -107,35 +110,48 @@ public static partial class ForwardResponseSanitizer
     }
 
     public static JsonNode? SanitizeJson(JsonNode? node)
+        => SanitizeNode(node, depth: 0);
+
+    private static JsonNode? SanitizeNode(JsonNode? node, int depth)
     {
+        if (node is null)
+        {
+            return null;
+        }
+
+        if (depth > MaxJsonDepth)
+        {
+            throw new JsonException("JSON nesting depth exceeded maximum allowed limit.");
+        }
+
         if (node is JsonArray array)
         {
             var sanitized = new JsonArray();
             foreach (var item in array)
             {
-                sanitized.Add(SanitizeJson(item?.DeepClone()));
+                sanitized.Add(SanitizeNode(item, depth + 1));
             }
 
             return sanitized;
         }
 
-        if (node is not JsonObject obj)
+        if (node is JsonObject obj)
         {
-            return node;
-        }
-
-        var result = new JsonObject();
-        foreach (var (key, value) in obj)
-        {
-            if (SensitiveKey().IsMatch(key))
+            var result = new JsonObject();
+            foreach (var (key, value) in obj)
             {
-                continue;
+                if (SensitiveKey().IsMatch(key))
+                {
+                    continue;
+                }
+
+                result[key] = SanitizeNode(value, depth + 1);
             }
 
-            result[key] = SanitizeJson(value?.DeepClone());
+            return result;
         }
 
-        return result;
+        return node.DeepClone();
     }
 
     private static async Task WriteJsonAsync(
@@ -143,18 +159,30 @@ public static partial class ForwardResponseSanitizer
         DownstreamForwardResult upstream,
         CancellationToken cancellationToken)
     {
-        response.StatusCode = upstream.StatusCode;
-        if (upstream.RetryAfter is { } retryAfter && Digits().IsMatch(retryAfter))
-        {
-            response.Headers.RetryAfter = retryAfter;
-        }
-
         try
         {
-            using var reader = new StreamReader(upstream.Body, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, leaveOpen: false);
-            var raw = await reader.ReadToEndAsync(cancellationToken);
+            var bytes = await ReadBoundedBytesAsync(upstream.Body, MaxJsonResponseBytes, cancellationToken);
+            if (bytes is null)
+            {
+                await WriteFailureAsync(response, 502, "The API returned a response that is too large.", cancellationToken);
+                return;
+            }
+
+            var raw = Encoding.UTF8.GetString(bytes);
+            if (raw.Length > 0 && raw[0] == '\uFEFF')
+            {
+                raw = raw[1..];
+            }
+
             var node = string.IsNullOrWhiteSpace(raw) ? null : JsonNode.Parse(raw);
             var sanitized = SanitizeJson(node);
+
+            response.StatusCode = upstream.StatusCode;
+            if (upstream.RetryAfter is { } retryAfter && Digits().IsMatch(retryAfter))
+            {
+                response.Headers.RetryAfter = retryAfter;
+            }
+
             response.ContentType = "application/json";
             await response.WriteAsync(sanitized?.ToJsonString() ?? "null", cancellationToken);
         }
@@ -162,6 +190,27 @@ public static partial class ForwardResponseSanitizer
         {
             await WriteFailureAsync(response, 502, "The API returned an invalid response.", cancellationToken);
         }
+    }
+
+    private static async Task<byte[]?> ReadBoundedBytesAsync(
+        Stream source,
+        long maxBytes,
+        CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await source.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            if (buffer.Length + read > maxBytes)
+            {
+                return null;
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.ToArray();
     }
 
     private static async Task WriteBinaryAsync(

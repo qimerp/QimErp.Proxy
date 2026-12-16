@@ -13,29 +13,46 @@ namespace QimErp.Proxy.Ess.WebApi.Tests;
 public sealed class EssBffCachingAndFeedBootstrapTests
 {
     [Fact]
-    public async Task CurrentEmployeeResolver_caches_for_60s_keyed_by_tenant_and_user()
+    public async Task CurrentEmployeeResolver_caches_for_60s_keyed_by_tenant_user_and_company_scope()
     {
-        var employeeId = Guid.NewGuid();
+        var employeeA = Guid.NewGuid();
+        var employeeB = Guid.NewGuid();
+        var companyA = Guid.NewGuid();
+        var companyB = Guid.NewGuid();
+
         var people = new Mock<IPeopleDownstreamClient>();
-        people.Setup(x => x.GetCurrentEmployeeAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse($$"""{"id":"{{employeeId}}"}""").RootElement.Clone()));
+        people.SetupSequence(x => x.GetCurrentEmployeeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse($$"""{"id":"{{employeeA}}"}""").RootElement.Clone()))
+            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse($$"""{"id":"{{employeeB}}"}""").RootElement.Clone()));
 
         var currentUser = new Mock<ICurrentUserService>();
         currentUser.Setup(x => x.GetTenantId()).Returns("tenant-1");
         currentUser.Setup(x => x.GetUserId()).Returns("user-1");
 
+        var principal = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+        [
+            new System.Security.Claims.Claim("companyScope", "all"),
+        ], "Bearer"));
+        var contextA = new DefaultHttpContext { User = principal };
+        contextA.Request.Headers["X-Company-Id"] = companyA.ToString("D");
+        var contextB = new DefaultHttpContext { User = principal };
+        contextB.Request.Headers["X-Company-Id"] = companyB.ToString("D");
+
+        var accessor = new HttpContextAccessor { HttpContext = contextA };
         var cache = new RecordingProxyReadCache();
-        var resolver1 = new CurrentEmployeeResolver(people.Object, cache, currentUser.Object);
-        var resolver2 = new CurrentEmployeeResolver(people.Object, cache, currentUser.Object);
+        var resolverA1 = new CurrentEmployeeResolver(people.Object, cache, currentUser.Object, accessor);
+        var resolverA2 = new CurrentEmployeeResolver(people.Object, cache, currentUser.Object, accessor);
 
-        var first = await resolver1.ResolveAsync();
-        var second = await resolver2.ResolveAsync();
-
-        first.Should().Be(employeeId);
-        second.Should().Be(employeeId);
-        people.Verify(x => x.GetCurrentEmployeeAsync(It.IsAny<CancellationToken>()), Times.Once);
-        cache.LastKey.Should().Be(ProxyReadCacheKeys.CurrentEmployee("tenant-1", "user-1"));
+        (await resolverA1.ResolveAsync()).Should().Be(employeeA);
+        (await resolverA2.ResolveAsync()).Should().Be(employeeA);
+        cache.LastKey.Should().Be(ProxyReadCacheKeys.CurrentEmployee("tenant-1", "user-1", $"id:{companyA:D}"));
         cache.LastTtl.Should().Be(TimeSpan.FromSeconds(60));
+
+        accessor.HttpContext = contextB;
+        var resolverB = new CurrentEmployeeResolver(people.Object, cache, currentUser.Object, accessor);
+        (await resolverB.ResolveAsync()).Should().Be(employeeB);
+        cache.LastKey.Should().Be(ProxyReadCacheKeys.CurrentEmployee("tenant-1", "user-1", $"id:{companyB:D}"));
+        people.Verify(x => x.GetCurrentEmployeeAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]
