@@ -12,21 +12,24 @@ public interface ICurrentEmployeeResolver
 public sealed class CurrentEmployeeResolver(
     IPeopleDownstreamClient peopleClient,
     IProxyReadCache readCache,
-    ICurrentUserService currentUser)
+    ICurrentUserService currentUser,
+    IHttpContextAccessor httpContextAccessor)
     : ICurrentEmployeeResolver
 {
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(60);
 
     private Guid? _cached;
+    private string? _cachedScope;
 
     public async Task<Guid?> ResolveAsync(CancellationToken cancellationToken = default)
     {
-        if (_cached is not null)
+        var companyScope = ProxyReadCacheKeys.ResolveCompanyScope(httpContextAccessor.HttpContext);
+        if (_cached is not null && string.Equals(_cachedScope, companyScope, StringComparison.Ordinal))
             return _cached;
 
         var tenantId = currentUser.GetTenantId();
         var userId = currentUser.GetUserId();
-        var cacheKey = ProxyReadCacheKeys.CurrentEmployee(tenantId, userId);
+        var cacheKey = ProxyReadCacheKeys.CurrentEmployee(tenantId, userId, companyScope);
 
         var resolved = await readCache.GetOrCreateAsync<Guid?>(
             cacheKey,
@@ -46,6 +49,7 @@ public sealed class CurrentEmployeeResolver(
             cancellationToken);
 
         _cached = resolved;
+        _cachedScope = companyScope;
         return resolved;
     }
 }

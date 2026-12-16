@@ -30,35 +30,79 @@ public static class GetEssMe
             return Result.WithSuccess(response);
         }
 
+        private static readonly TimeSpan SectionTimeout = TimeSpan.FromSeconds(8);
+
         private async Task<EssMeResponse> ComposeAsync(CancellationToken cancellationToken)
         {
-            var userTask = iamClient.GetMeAsync(cancellationToken);
+            var userTask = LoadUserAsync(cancellationToken);
             var employeeTask = LoadEmployeeAsync(cancellationToken);
             await Task.WhenAll(userTask, employeeTask);
 
-            var userResult = await userTask;
+            var user = await userTask;
             var employee = await employeeTask;
             var degraded = new List<string>();
-            if (!userResult.IsSuccess)
+            if (user is null)
                 degraded.Add("user");
             if (employee is null)
                 degraded.Add("employee");
 
             return new EssMeResponse
             {
-                User = userResult.IsSuccess ? userResult.Data : null,
+                User = user,
                 Employee = employee,
                 DegradedSections = degraded
             };
         }
 
+        private async Task<JsonElement?> LoadUserAsync(CancellationToken cancellationToken)
+        {
+            using var sectionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            sectionCts.CancelAfter(SectionTimeout);
+            try
+            {
+                var userResult = await iamClient.GetMeAsync(sectionCts.Token).WaitAsync(sectionCts.Token);
+                return userResult.IsSuccess ? userResult.Data : null;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+            catch (HttpRequestException)
+            {
+                return null;
+            }
+        }
+
         private async Task<JsonElement?> LoadEmployeeAsync(CancellationToken cancellationToken)
         {
-            var employeeId = await currentEmployeeResolver.ResolveAsync(cancellationToken);
-            if (employeeId is not { } id)
+            using var sectionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            sectionCts.CancelAfter(SectionTimeout);
+            try
+            {
+                var employeeId = await currentEmployeeResolver.ResolveAsync(sectionCts.Token)
+                    .WaitAsync(sectionCts.Token);
+                if (employeeId is not { } id)
+                    return null;
+                var result = await peopleClient.GetEmployeeAsync(id, sectionCts.Token)
+                    .WaitAsync(sectionCts.Token);
+                return result.IsSuccess ? result.Data : null;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (OperationCanceledException)
+            {
                 return null;
-            var result = await peopleClient.GetEmployeeAsync(id, cancellationToken);
-            return result.IsSuccess ? result.Data : null;
+            }
+            catch (HttpRequestException)
+            {
+                return null;
+            }
         }
     }
 }

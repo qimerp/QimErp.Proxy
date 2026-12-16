@@ -1,3 +1,5 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Polly;
 using QimErp.Proxy.Shared.Http;
 using QimErp.Shared.Common.ExceptionHandlers;
@@ -25,12 +27,16 @@ builder.Services.ConfigureHttpClientDefaults(http =>
 {
     http.AddStandardResilienceHandler(options =>
     {
-        // Default 10s/30s timeouts abort slow downstream logins; align with Downstream:TimeoutSeconds.
-        var timeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:TimeoutSeconds", 90));
-        options.AttemptTimeout.Timeout = timeout;
-        options.TotalRequestTimeout.Timeout = timeout;
-        // Circuit breaker sampling must be >= 2x attempt timeout to validate.
-        options.CircuitBreaker.SamplingDuration = timeout * 2;
+        var totalTimeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:TimeoutSeconds", 30));
+        var attemptTimeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:AttemptTimeoutSeconds", 10));
+        if (attemptTimeout > totalTimeout)
+        {
+            attemptTimeout = totalTimeout;
+        }
+
+        options.AttemptTimeout.Timeout = attemptTimeout;
+        options.TotalRequestTimeout.Timeout = totalTimeout;
+        options.CircuitBreaker.SamplingDuration = attemptTimeout * 2;
         var shouldRetry = options.Retry.ShouldHandle;
         options.Retry.ShouldHandle = args =>
         {
@@ -47,6 +53,44 @@ builder.Services.AddSwaggerDocumentation(assembly, title, version, description);
 builder.Services.AddProxyMobileShared(configuration);
 builder.Services.AddProxyReadCache(configuration);
 builder.Services.AddCoreServices(configuration, assembly);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Ceiling(retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            isSuccess = false,
+            message = "Too many requests. Please try again later.",
+            code = "429"
+        }, cancellationToken);
+    };
+
+    var permitLimit = Math.Max(1, configuration.GetValue<int>("RateLimiting:AnonymousAuth:PermitLimit", 30));
+    var windowSeconds = Math.Max(1, configuration.GetValue<int>("RateLimiting:AnonymousAuth:WindowSeconds", 60));
+
+    options.AddPolicy(MobileApiConstants.RateLimiting.AnonymousAuthPolicy, httpContext =>
+    {
+        var remoteIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: remoteIp,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = TimeSpan.FromSeconds(windowSeconds),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+});
 
 // IAM tokens carry no employeeId claim; resolve once per request from People.
 builder.Services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
@@ -74,6 +118,7 @@ app.UseRouting();
 app.UseAnonymousRequestTelemetry();
 app.UseSerilogRequestLogging(AnonymousRequestTelemetry.ConfigureRequestLogging);
 app.UseAppSecurity(configuration);
+app.UseRateLimiter();
 
 // Map only this assembly's Carter modules; global MapCarter() scans shared modules (e.g. EntityCodes) unbound here.
 var mobileGroup = app.MapGroup("").RequireAuthorization();

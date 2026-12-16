@@ -173,27 +173,52 @@ public class ProxyReadCacheTests
     {
         var companyId = Guid.Parse("0193A5B2-7C41-7D3E-9A10-4F2B8C6D1E01");
 
-        var withGuid = new DefaultHttpContext();
+        static DefaultHttpContext AuthenticatedAllScope() => new()
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            [
+                new System.Security.Claims.Claim("companyScope", "all"),
+            ], "Bearer"))
+        };
+
+        var withGuid = AuthenticatedAllScope();
         withGuid.Request.Headers["X-Company-Id"] = companyId.ToString("D").ToUpperInvariant();
         withGuid.Request.Headers["X-Company-Scope"] = "all";
         ProxyReadCacheKeys.ResolveCompanyScope(withGuid).Should().Be($"id:{companyId:D}");
 
-        var withAllScope = new DefaultHttpContext();
+        var withAllScope = AuthenticatedAllScope();
         withAllScope.Request.Headers["X-Company-Scope"] = "all";
         ProxyReadCacheKeys.ResolveCompanyScope(withAllScope).Should().Be(ProxyReadCacheKeys.AllCompanies);
 
-        var withoutHeaders = new DefaultHttpContext();
+        var withoutHeaders = AuthenticatedAllScope();
         ProxyReadCacheKeys.ResolveCompanyScope(withoutHeaders).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
         ProxyReadCacheKeys.ResolveCompanyScope(null).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
         ProxyReadCacheKeys.DefaultCompanyScope.Should().NotBe(ProxyReadCacheKeys.AllCompanies);
 
-        var colonInjected = new DefaultHttpContext();
+        var unauthenticated = new DefaultHttpContext();
+        unauthenticated.Request.Headers["X-Company-Id"] = companyId.ToString("D");
+        unauthenticated.Request.Headers["X-Company-Scope"] = "all";
+        ProxyReadCacheKeys.ResolveCompanyScope(unauthenticated).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
+
+        var colonInjected = AuthenticatedAllScope();
         colonInjected.Request.Headers["X-Company-Id"] = "tenant-b:user-b:evil";
         ProxyReadCacheKeys.ResolveCompanyScope(colonInjected).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
 
-        var scopeColonInjected = new DefaultHttpContext();
+        var scopeColonInjected = AuthenticatedAllScope();
         scopeColonInjected.Request.Headers["X-Company-Scope"] = "all:evil";
         ProxyReadCacheKeys.ResolveCompanyScope(scopeColonInjected).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
+
+        var foreignCompanyId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+        var authenticatedSpoof = new DefaultHttpContext
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            [
+                new System.Security.Claims.Claim("companyScope", "list"),
+                new System.Security.Claims.Claim("companyIds", companyId.ToString("D")),
+            ], "Bearer"))
+        };
+        authenticatedSpoof.Request.Headers["X-Company-Id"] = foreignCompanyId.ToString("D");
+        ProxyReadCacheKeys.ResolveCompanyScope(authenticatedSpoof).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
     }
 
     [Fact]

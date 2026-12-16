@@ -37,7 +37,13 @@ public abstract class DownstreamHttpClientBase(
         return await SendAsync<JsonElement>(HttpMethod.Get, relativeUrl, content: null, cancellationToken);
     }
 
+    protected async Task<Result<JsonElement>> GetRawAnonymousAsync(string relativeUrl, CancellationToken cancellationToken)
+    {
+        return await SendAsync<JsonElement>(HttpMethod.Get, relativeUrl, content: null, formContent: null, anonymous: true, cancellationToken);
+    }
+
     public const long MaxFileBytes = 25 * 1024 * 1024;
+    public const long MaxJsonResponseBytes = 10 * 1024 * 1024;
 
     /// <summary>Downloads a raw file response; files over <see cref="MaxFileBytes"/> fail with 413.</summary>
     protected async Task<Result<DownstreamFile>> GetFileAsync(string relativeUrl, CancellationToken cancellationToken)
@@ -91,6 +97,11 @@ public abstract class DownstreamHttpClientBase(
         return await SendAsync<JsonElement>(HttpMethod.Post, relativeUrl, body, cancellationToken);
     }
 
+    protected async Task<Result<JsonElement>> PostRawAnonymousAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
+    {
+        return await SendAsync<JsonElement>(HttpMethod.Post, relativeUrl, body, formContent: null, anonymous: true, cancellationToken);
+    }
+
     protected async Task<Result<JsonElement>> PutRawAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
     {
         return await SendAsync<JsonElement>(HttpMethod.Put, relativeUrl, body, cancellationToken);
@@ -125,6 +136,7 @@ public abstract class DownstreamHttpClientBase(
             relativeUrl,
             content: null,
             formContent: form,
+            anonymous: false,
             cancellationToken);
     }
 
@@ -138,7 +150,9 @@ public abstract class DownstreamHttpClientBase(
     {
         var form = new MultipartFormDataContent();
         var fileContent = new StreamContent(fileStream);
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        fileContent.Headers.ContentType = MediaTypeHeaderValue.TryParse(contentType, out var parsedContentType)
+            ? parsedContentType
+            : new MediaTypeHeaderValue("application/octet-stream");
         form.Add(fileContent, fieldName, fileName);
 
         return await SendAsync<JsonElement>(
@@ -146,6 +160,7 @@ public abstract class DownstreamHttpClientBase(
             relativeUrl,
             content: null,
             formContent: form,
+            anonymous: false,
             cancellationToken);
     }
 
@@ -154,20 +169,21 @@ public abstract class DownstreamHttpClientBase(
         string relativeUrl,
         object? content,
         CancellationToken cancellationToken)
-        => await SendAsync<T>(method, relativeUrl, content, formContent: null, cancellationToken);
+        => await SendAsync<T>(method, relativeUrl, content, formContent: null, anonymous: false, cancellationToken);
 
     private async Task<Result<T>> SendAsync<T>(
         HttpMethod method,
         string relativeUrl,
         object? content,
         HttpContent? formContent,
+        bool anonymous,
         CancellationToken cancellationToken)
     {
         try
         {
             var client = httpClientFactory.CreateClient(ClientName);
             using var request = new HttpRequestMessage(method, relativeUrl.TrimStart('/'));
-            ApplyCallerHeaders(request);
+            ApplyCallerHeaders(request, anonymous);
 
             if (formContent is not null)
             {
@@ -178,8 +194,15 @@ public abstract class DownstreamHttpClientBase(
                 request.Content = JsonContent.Create(content, options: JsonOptions);
             }
 
-            using var response = await client.SendAsync(request, cancellationToken);
-            var payload = await response.Content.ReadAsStringAsync(cancellationToken);
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            var payload = await ReadCappedStringAsync(response.Content, MaxJsonResponseBytes, cancellationToken);
+            if (payload is null)
+            {
+                logger.LogWarning("{Client} response exceeded {MaxBytes} bytes for {Url}", ClientName, MaxJsonResponseBytes, relativeUrl);
+                return Result.WithFailure<T>(
+                    new Error($"{ClientName}.ResponseTooLarge", "Downstream response exceeded maximum allowed size."),
+                    code: "502");
+            }
 
             if (string.IsNullOrWhiteSpace(payload))
             {
@@ -245,9 +268,24 @@ public abstract class DownstreamHttpClientBase(
         }
     }
 
-    private static async Task<byte[]?> ReadCappedAsync(HttpContent content, CancellationToken cancellationToken)
+    private static async Task<string?> ReadCappedStringAsync(
+        HttpContent content,
+        long maxBytes,
+        CancellationToken cancellationToken)
     {
-        if (content.Headers.ContentLength > MaxFileBytes)
+        var bytes = await ReadCappedAsync(content, maxBytes, cancellationToken);
+        return bytes is null ? null : System.Text.Encoding.UTF8.GetString(bytes);
+    }
+
+    private static Task<byte[]?> ReadCappedAsync(HttpContent content, CancellationToken cancellationToken)
+        => ReadCappedAsync(content, MaxFileBytes, cancellationToken);
+
+    private static async Task<byte[]?> ReadCappedAsync(
+        HttpContent content,
+        long maxBytes,
+        CancellationToken cancellationToken)
+    {
+        if (content.Headers.ContentLength > maxBytes)
             return null;
 
         await using var source = await content.ReadAsStreamAsync(cancellationToken);
@@ -256,7 +294,7 @@ public abstract class DownstreamHttpClientBase(
         int read;
         while ((read = await source.ReadAsync(chunk, cancellationToken)) > 0)
         {
-            if (buffer.Length + read > MaxFileBytes)
+            if (buffer.Length + read > maxBytes)
                 return null;
             buffer.Write(chunk, 0, read);
         }
@@ -264,6 +302,6 @@ public abstract class DownstreamHttpClientBase(
         return buffer.ToArray();
     }
 
-    private void ApplyCallerHeaders(HttpRequestMessage request)
-        => DownstreamCallerHeaders.Apply(request, httpContextAccessor.HttpContext);
+    private void ApplyCallerHeaders(HttpRequestMessage request, bool anonymous = false)
+        => DownstreamCallerHeaders.Apply(request, httpContextAccessor.HttpContext, anonymous);
 }

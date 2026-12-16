@@ -26,10 +26,16 @@ builder.Services.ConfigureHttpClientDefaults(http =>
 {
     http.AddStandardResilienceHandler(options =>
     {
-        var timeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:TimeoutSeconds", 90));
-        options.AttemptTimeout.Timeout = timeout;
-        options.TotalRequestTimeout.Timeout = timeout;
-        options.CircuitBreaker.SamplingDuration = timeout * 2;
+        var totalTimeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:TimeoutSeconds", 30));
+        var attemptTimeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:AttemptTimeoutSeconds", 10));
+        if (attemptTimeout > totalTimeout)
+        {
+            attemptTimeout = totalTimeout;
+        }
+
+        options.AttemptTimeout.Timeout = attemptTimeout;
+        options.TotalRequestTimeout.Timeout = totalTimeout;
+        options.CircuitBreaker.SamplingDuration = attemptTimeout * 2;
         var shouldRetry = options.Retry.ShouldHandle;
         options.Retry.ShouldHandle = args =>
         {

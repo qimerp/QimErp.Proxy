@@ -31,24 +31,26 @@ public static class GetEssFeedBootstrap
             return Result.WithSuccess(response);
         }
 
+        private static readonly TimeSpan SectionTimeout = TimeSpan.FromSeconds(8);
+
         private async Task<EssFeedBootstrapResponse> ComposeAsync(CancellationToken cancellationToken)
         {
             var catchUpTask = TrySectionAsync(
-                peopleClient.GetFeedCatchUpAsync(cancellationToken), "catchUp", cancellationToken);
+                ct => peopleClient.GetFeedCatchUpAsync(ct), "catchUp", cancellationToken);
             var trendingKudosTask = TrySectionAsync(
-                peopleClient.GetFeedTrendingKudosAsync(cancellationToken), "trendingKudos", cancellationToken);
+                ct => peopleClient.GetFeedTrendingKudosAsync(ct), "trendingKudos", cancellationToken);
             var questionsTask = TrySectionAsync(
-                peopleClient.GetFeedQuestionsAsync(cancellationToken), "questions", cancellationToken);
+                ct => peopleClient.GetFeedQuestionsAsync(ct), "questions", cancellationToken);
             var followSuggestionsTask = TrySectionAsync(
-                peopleClient.GetFeedFollowSuggestionsAsync(cancellationToken), "followSuggestions", cancellationToken);
+                ct => peopleClient.GetFeedFollowSuggestionsAsync(ct), "followSuggestions", cancellationToken);
             var followSummaryTask = TrySectionAsync(
-                peopleClient.GetFeedFollowSummaryAsync(cancellationToken), "followSummary", cancellationToken);
+                ct => peopleClient.GetFeedFollowSummaryAsync(ct), "followSummary", cancellationToken);
             var weekCelebrationsTask = TrySectionAsync(
-                peopleClient.GetWeekCelebrationsAsync(cancellationToken), "weekCelebrations", cancellationToken);
+                ct => peopleClient.GetWeekCelebrationsAsync(ct), "weekCelebrations", cancellationToken);
             var accessTask = TrySectionAsync(
-                iamClient.GetPermissionsAsync(cancellationToken), "access", cancellationToken);
+                ct => iamClient.GetPermissionsAsync(ct), "access", cancellationToken);
             var viewerTask = TrySectionAsync(
-                iamClient.GetMeAsync(cancellationToken), "viewer", cancellationToken);
+                ct => iamClient.GetMeAsync(ct), "viewer", cancellationToken);
 
             var sections = await Task.WhenAll(
                 catchUpTask,
@@ -78,13 +80,15 @@ public static class GetEssFeedBootstrap
         }
 
         private static async Task<(string Section, JsonElement? Data, bool Failed)> TrySectionAsync(
-            Task<Result<JsonElement>> task,
+            Func<CancellationToken, Task<Result<JsonElement>>> action,
             string section,
             CancellationToken cancellationToken)
         {
+            using var sectionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            sectionCts.CancelAfter(SectionTimeout);
             try
             {
-                var result = await task.WaitAsync(TimeSpan.FromSeconds(8), cancellationToken);
+                var result = await action(sectionCts.Token).WaitAsync(sectionCts.Token);
                 if (result is { IsSuccess: true })
                 {
                     return (section, result.Data.Clone(), false);
@@ -96,11 +100,11 @@ public static class GetEssFeedBootstrap
             {
                 throw;
             }
-            catch (TimeoutException)
+            catch (OperationCanceledException)
             {
                 return (section, null, true);
             }
-            catch (TaskCanceledException)
+            catch (TimeoutException)
             {
                 return (section, null, true);
             }

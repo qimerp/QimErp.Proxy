@@ -131,25 +131,46 @@ public class GetMobileHomeDegradeTests
     }
 
     [Fact]
-    public async Task Mobile_CurrentEmployeeResolver_caches_for_60s()
+    public async Task Mobile_CurrentEmployeeResolver_caches_for_60s_per_company_scope()
     {
-        var employeeId = Guid.NewGuid();
+        var employeeA = Guid.NewGuid();
+        var employeeB = Guid.NewGuid();
+        var companyA = Guid.NewGuid();
+        var companyB = Guid.NewGuid();
+
         var people = new Mock<IPeopleDownstreamClient>();
-        people.Setup(x => x.GetCurrentEmployeeAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse($$"""{"id":"{{employeeId}}"}""").RootElement.Clone()));
+        people.SetupSequence(x => x.GetCurrentEmployeeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse($$"""{"id":"{{employeeA}}"}""").RootElement.Clone()))
+            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse($$"""{"id":"{{employeeB}}"}""").RootElement.Clone()));
 
         var currentUser = new Mock<ICurrentUserService>();
         currentUser.Setup(x => x.GetTenantId()).Returns("tenant-m");
         currentUser.Setup(x => x.GetUserId()).Returns("user-m");
 
-        var cache = new TestProxyReadCache();
-        var resolver1 = new CurrentEmployeeResolver(people.Object, cache, currentUser.Object);
-        var resolver2 = new CurrentEmployeeResolver(people.Object, cache, currentUser.Object);
+        var principal = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+        [
+            new System.Security.Claims.Claim("companyScope", "all"),
+        ], "Bearer"));
+        var contextA = new DefaultHttpContext { User = principal };
+        contextA.Request.Headers["X-Company-Id"] = companyA.ToString("D");
+        var contextB = new DefaultHttpContext { User = principal };
+        contextB.Request.Headers["X-Company-Id"] = companyB.ToString("D");
 
-        (await resolver1.ResolveAsync()).Should().Be(employeeId);
-        (await resolver2.ResolveAsync()).Should().Be(employeeId);
-        people.Verify(x => x.GetCurrentEmployeeAsync(It.IsAny<CancellationToken>()), Times.Once);
+        var accessor = new HttpContextAccessor { HttpContext = contextA };
+        var cache = new TestProxyReadCache();
+        var resolverA1 = new CurrentEmployeeResolver(people.Object, cache, currentUser.Object, accessor);
+        var resolverA2 = new CurrentEmployeeResolver(people.Object, cache, currentUser.Object, accessor);
+
+        (await resolverA1.ResolveAsync()).Should().Be(employeeA);
+        (await resolverA2.ResolveAsync()).Should().Be(employeeA);
+        cache.LastKey.Should().Be(ProxyReadCacheKeys.CurrentEmployee("tenant-m", "user-m", $"id:{companyA:D}"));
         cache.LastTtl.Should().Be(TimeSpan.FromSeconds(60));
+
+        accessor.HttpContext = contextB;
+        var resolverB = new CurrentEmployeeResolver(people.Object, cache, currentUser.Object, accessor);
+        (await resolverB.ResolveAsync()).Should().Be(employeeB);
+        cache.LastKey.Should().Be(ProxyReadCacheKeys.CurrentEmployee("tenant-m", "user-m", $"id:{companyB:D}"));
+        people.Verify(x => x.GetCurrentEmployeeAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]

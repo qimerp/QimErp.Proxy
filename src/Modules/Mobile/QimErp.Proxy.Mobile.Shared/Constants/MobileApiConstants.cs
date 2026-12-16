@@ -2,6 +2,11 @@ namespace QimErp.Proxy.Mobile.Shared.Constants;
 
 public static class MobileApiConstants
 {
+    public static class RateLimiting
+    {
+        public const string AnonymousAuthPolicy = "mobile-anonymous-auth";
+    }
+
     public static class Tags
     {
         public const string Auth = "Mobile.Auth";

@@ -36,15 +36,17 @@ public static class GetMobileHome
             return Result.WithSuccess(response);
         }
 
+        private static readonly TimeSpan SectionTimeout = TimeSpan.FromSeconds(8);
+
         private async Task<MobileHomeResponse> ComposeAsync(CancellationToken cancellationToken)
         {
             var essHomeTask = ResolveEssHomeAsync(cancellationToken);
             var leaveTask = TrySectionAsync(
-                leaveClient.GetBalanceAsync(cancellationToken), "leaveBalance", cancellationToken);
+                ct => leaveClient.GetBalanceAsync(ct), "leaveBalance", cancellationToken);
             var workflowTask = TrySectionAsync(
-                workflowClient.GetPendingAsync(1, 5, cancellationToken), "pendingApprovals", cancellationToken);
+                ct => workflowClient.GetPendingAsync(1, 5, ct), "pendingApprovals", cancellationToken);
             var payrollTask = TrySectionAsync(
-                payrollClient.GetMySummaryAsync(cancellationToken), "payrollSummary", cancellationToken);
+                ct => payrollClient.GetMySummaryAsync(ct), "payrollSummary", cancellationToken);
 
             var sections = await Task.WhenAll(essHomeTask, leaveTask, workflowTask, payrollTask);
 
@@ -65,20 +67,22 @@ public static class GetMobileHome
             CancellationToken cancellationToken)
         {
             Guid? employeeId;
+            using var resolveCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            resolveCts.CancelAfter(SectionTimeout);
             try
             {
-                employeeId = await currentEmployeeResolver.ResolveAsync(cancellationToken)
-                    .WaitAsync(TimeSpan.FromSeconds(8), cancellationToken);
+                employeeId = await currentEmployeeResolver.ResolveAsync(resolveCts.Token)
+                    .WaitAsync(resolveCts.Token);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
-            catch (TimeoutException)
+            catch (OperationCanceledException)
             {
                 return ("essHome", null, true);
             }
-            catch (TaskCanceledException)
+            catch (TimeoutException)
             {
                 return ("essHome", null, true);
             }
@@ -93,19 +97,21 @@ public static class GetMobileHome
             }
 
             return await TrySectionAsync(
-                performanceClient.GetEssHomeAsync(resolvedEmployeeId, cancellationToken),
+                ct => performanceClient.GetEssHomeAsync(resolvedEmployeeId, ct),
                 "essHome",
                 cancellationToken);
         }
 
         private static async Task<(string Section, JsonElement? Data, bool Failed)> TrySectionAsync(
-            Task<Result<JsonElement>> task,
+            Func<CancellationToken, Task<Result<JsonElement>>> action,
             string section,
             CancellationToken cancellationToken)
         {
+            using var sectionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            sectionCts.CancelAfter(SectionTimeout);
             try
             {
-                var result = await task.WaitAsync(TimeSpan.FromSeconds(8), cancellationToken);
+                var result = await action(sectionCts.Token).WaitAsync(sectionCts.Token);
                 if (result is { IsSuccess: true })
                 {
                     return (section, result.Data, false);
@@ -117,11 +123,11 @@ public static class GetMobileHome
             {
                 throw;
             }
-            catch (TimeoutException)
+            catch (OperationCanceledException)
             {
                 return (section, null, true);
             }
-            catch (TaskCanceledException)
+            catch (TimeoutException)
             {
                 return (section, null, true);
             }
