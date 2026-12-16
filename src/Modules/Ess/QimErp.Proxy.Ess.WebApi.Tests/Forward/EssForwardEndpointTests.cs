@@ -11,6 +11,7 @@ using Moq;
 using QimErp.Proxy.Ess.WebApi.Constants;
 using QimErp.Proxy.Ess.WebApi.Features.Forward;
 using QimErp.Proxy.Ess.WebApi.Tests.Integration;
+using QimErp.Proxy.Shared.Caching;
 using QimErp.Proxy.Shared.Clients;
 using QimErp.Shared.Common.Services.Auth;
 
@@ -274,16 +275,280 @@ public class EssForwardEndpointTests : IClassFixture<EssInMemoryWebAppFactory>
         captured.Headers.GetValues("X-Company-Scope").Should().ContainSingle("all");
     }
 
+    [Fact]
+    public async Task Successful_workflow_approve_evicts_caller_ess_home_cache_key()
+    {
+        var readCache = new Mock<IProxyReadCache>();
+        readCache.Setup(x => x.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var companyId = "11111111-1111-4111-8111-111111111111";
+        var handler = CreateHandler((_, _) => JsonOk("""{"isSuccess":true}"""), readCache.Object, companyId: companyId);
+
+        var outcome = await handler.Handle(
+            new EssForward.Command(
+                Service: "workflow",
+                CatchAll: "workflow/approve",
+                Method: "POST",
+                QueryString: string.Empty,
+                ContentType: "application/json",
+                Body: new MemoryStream(Encoding.UTF8.GetBytes("{}")),
+                ContentLength: 2),
+            CancellationToken.None);
+
+        await using var result = outcome.Should().BeOfType<EssForward.Upstream>().Which.Result;
+        result.StatusCode.Should().Be(200);
+
+        var expectedCompanyKey = ProxyReadCacheKeys.EssHome("tenant-1", "user-1", $"id:{companyId}");
+        var expectedDefaultKey = ProxyReadCacheKeys.EssHome("tenant-1", "user-1", ProxyReadCacheKeys.DefaultCompanyScope);
+        var expectedAllKey = ProxyReadCacheKeys.EssHome("tenant-1", "user-1", ProxyReadCacheKeys.AllCompanies);
+        readCache.Verify(x => x.RemoveAsync(expectedCompanyKey, It.IsAny<CancellationToken>()), Times.Once);
+        readCache.Verify(x => x.RemoveAsync(expectedDefaultKey, It.IsAny<CancellationToken>()), Times.Once);
+        readCache.Verify(x => x.RemoveAsync(expectedAllKey, It.IsAny<CancellationToken>()), Times.Once);
+        readCache.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("leave", "POST", "hr/leave/timeoff/request")]
+    [InlineData("payroll", "POST", "payroll/mobile-money")]
+    [InlineData("performance", "PUT", "hr/performance/reviews/1/self-review")]
+    [InlineData("employee-engagement", "POST", "hr/engagement/recognitions")]
+    public async Task Successful_domain_mutations_evict_ess_home_cache_key(
+        string service,
+        string method,
+        string catchAll)
+    {
+        var readCache = new Mock<IProxyReadCache>();
+        readCache.Setup(x => x.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var handler = CreateHandler((_, _) => JsonOk("""{"isSuccess":true}"""), readCache.Object);
+
+        var outcome = await handler.Handle(
+            new EssForward.Command(
+                Service: service,
+                CatchAll: catchAll,
+                Method: method,
+                QueryString: string.Empty,
+                ContentType: "application/json",
+                Body: new MemoryStream(Encoding.UTF8.GetBytes("{}")),
+                ContentLength: 2),
+            CancellationToken.None);
+
+        await using var result = outcome.Should().BeOfType<EssForward.Upstream>().Which.Result;
+        result.StatusCode.Should().Be(200);
+
+        var expectedHomeKey = ProxyReadCacheKeys.EssHome("tenant-1", "user-1", ProxyReadCacheKeys.DefaultCompanyScope);
+        readCache.Verify(x => x.RemoveAsync(expectedHomeKey, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Successful_hr_profile_write_evicts_ess_home_and_ess_me()
+    {
+        var readCache = new Mock<IProxyReadCache>();
+        readCache.Setup(x => x.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var handler = CreateHandler((_, _) => JsonOk("""{"isSuccess":true}"""), readCache.Object);
+
+        var outcome = await handler.Handle(
+            new EssForward.Command(
+                Service: "hr",
+                CatchAll: "hr/ess/contact-info",
+                Method: "PUT",
+                QueryString: string.Empty,
+                ContentType: "application/json",
+                Body: new MemoryStream(Encoding.UTF8.GetBytes("{}")),
+                ContentLength: 2),
+            CancellationToken.None);
+
+        await using var result = outcome.Should().BeOfType<EssForward.Upstream>().Which.Result;
+        result.StatusCode.Should().Be(200);
+
+        readCache.Verify(
+            x => x.RemoveAsync(
+                ProxyReadCacheKeys.EssHome("tenant-1", "user-1", ProxyReadCacheKeys.DefaultCompanyScope),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        readCache.Verify(
+            x => x.RemoveAsync(
+                ProxyReadCacheKeys.EssMe("tenant-1", "user-1", ProxyReadCacheKeys.DefaultCompanyScope),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        readCache.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Successful_hr_feed_write_evicts_ess_home_and_feed_bootstrap()
+    {
+        var readCache = new Mock<IProxyReadCache>();
+        readCache.Setup(x => x.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var handler = CreateHandler((_, _) => JsonOk("""{"isSuccess":true}"""), readCache.Object);
+
+        var outcome = await handler.Handle(
+            new EssForward.Command(
+                Service: "hr",
+                CatchAll: "ess/feed/posts",
+                Method: "POST",
+                QueryString: string.Empty,
+                ContentType: "application/json",
+                Body: new MemoryStream(Encoding.UTF8.GetBytes("{}")),
+                ContentLength: 2),
+            CancellationToken.None);
+
+        await using var result = outcome.Should().BeOfType<EssForward.Upstream>().Which.Result;
+        result.StatusCode.Should().Be(200);
+
+        readCache.Verify(
+            x => x.RemoveAsync(
+                ProxyReadCacheKeys.EssHome("tenant-1", "user-1", ProxyReadCacheKeys.DefaultCompanyScope),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        readCache.Verify(
+            x => x.RemoveAsync(
+                ProxyReadCacheKeys.EssFeedBootstrap("tenant-1", "user-1", ProxyReadCacheKeys.DefaultCompanyScope),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        readCache.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("GET", "workflow/pending-approvals", HttpStatusCode.OK)]
+    [InlineData("POST", "workflow/approve", HttpStatusCode.BadRequest)]
+    [InlineData("POST", "workflow/approve", HttpStatusCode.UnprocessableEntity)]
+    [InlineData("POST", "workflow/approve", HttpStatusCode.InternalServerError)]
+    public async Task Get_or_non_2xx_forward_does_not_evict_ess_home_cache(
+        string method,
+        string catchAll,
+        HttpStatusCode statusCode)
+    {
+        var readCache = new Mock<IProxyReadCache>();
+        var handler = CreateHandler(
+            (_, _) => new HttpResponseMessage(statusCode)
+            {
+                Content = new StringContent("""{"isSuccess":false}""", Encoding.UTF8, "application/json")
+            },
+            readCache.Object);
+
+        var outcome = await handler.Handle(
+            new EssForward.Command(
+                Service: "workflow",
+                CatchAll: catchAll,
+                Method: method,
+                QueryString: string.Empty,
+                ContentType: method == "GET" ? null : "application/json",
+                Body: method == "GET" ? null : new MemoryStream(Encoding.UTF8.GetBytes("{}")),
+                ContentLength: method == "GET" ? null : 2),
+            CancellationToken.None);
+
+        await using var result = outcome.Should().BeOfType<EssForward.Upstream>().Which.Result;
+        result.StatusCode.Should().Be((int)statusCode);
+        readCache.Verify(x => x.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("hr", "ess/feed/page")]
+    [InlineData("hr", "ess/feed/follows/status")]
+    [InlineData("hr", "ess/feed/live/ticket")]
+    [InlineData("leave", "hr/leave-types/page")]
+    [InlineData("workflow", "workflow/preflight")]
+    public async Task Read_only_post_queries_do_not_evict_read_cache(string service, string catchAll)
+    {
+        var readCache = new Mock<IProxyReadCache>();
+        var handler = CreateHandler((_, _) => JsonOk("""{"isSuccess":true}"""), readCache.Object);
+
+        var outcome = await handler.Handle(
+            new EssForward.Command(
+                Service: service,
+                CatchAll: catchAll,
+                Method: "POST",
+                QueryString: string.Empty,
+                ContentType: "application/json",
+                Body: new MemoryStream(Encoding.UTF8.GetBytes("{}")),
+                ContentLength: 2),
+            CancellationToken.None);
+
+        await using var result = outcome.Should().BeOfType<EssForward.Upstream>().Which.Result;
+        result.StatusCode.Should().Be(200);
+        readCache.Verify(x => x.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Cache_invalidation_error_does_not_fail_successful_mutation()
+    {
+        var readCache = new Mock<IProxyReadCache>();
+        readCache.Setup(x => x.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("redis unavailable"));
+
+        var handler = CreateHandler((_, _) => JsonOk("""{"isSuccess":true}"""), readCache.Object);
+
+        var outcome = await handler.Handle(
+            new EssForward.Command(
+                Service: "workflow",
+                CatchAll: "workflow/approve",
+                Method: "POST",
+                QueryString: string.Empty,
+                ContentType: "application/json",
+                Body: new MemoryStream(Encoding.UTF8.GetBytes("{}")),
+                ContentLength: 2),
+            CancellationToken.None);
+
+        await using var result = outcome.Should().BeOfType<EssForward.Upstream>().Which.Result;
+        result.StatusCode.Should().Be(200);
+    }
+
+    [Fact]
+    public async Task Endpoint_workflow_approve_evicts_caller_ess_home_through_di_pipeline()
+    {
+        var readCache = new Mock<IProxyReadCache>();
+        readCache.Setup(x => x.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        using var client = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IHttpClientFactory>();
+                services.AddSingleton<IHttpClientFactory>(_ => new StubHttpClientFactory((_, _) => JsonOk("""{"isSuccess":true}""")));
+                services.RemoveAll<IProxyReadCache>();
+                services.AddSingleton(readCache.Object);
+            });
+        }).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        client.DefaultRequestHeaders.Authorization = EssTestAuth.Bearer(tenantId: "tenant-42", userId: "user-99");
+        using var response = await client.PostAsync(
+            $"{EssApiConstants.Url.Base}/workflow/workflow/approve",
+            new StringContent("{}", Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var expectedKey = ProxyReadCacheKeys.EssHome("tenant-42", "user-99", ProxyReadCacheKeys.DefaultCompanyScope);
+        readCache.Verify(x => x.RemoveAsync(expectedKey, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private static EssForward.Handler CreateHandler(
-        Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> respond)
+        Func<HttpRequestMessage, CancellationToken, HttpResponseMessage> respond,
+        IProxyReadCache? readCache = null,
+        string? companyId = null)
     {
         var factory = new StubHttpClientFactory(respond);
-        var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+        var httpContext = new DefaultHttpContext();
+        if (!string.IsNullOrWhiteSpace(companyId))
+        {
+            httpContext.Request.Headers["X-Company-Id"] = companyId;
+        }
+
+        var accessor = new HttpContextAccessor { HttpContext = httpContext };
         var currentUser = new Mock<ICurrentUserService>();
         currentUser.Setup(x => x.GetDomainName()).Returns("umat");
+        currentUser.Setup(x => x.GetTenantId()).Returns("tenant-1");
+        currentUser.Setup(x => x.GetUserId()).Returns("user-1");
         return new EssForward.Handler(
             new DownstreamRawForwarder(factory, accessor, NullLogger<DownstreamRawForwarder>.Instance),
             currentUser.Object,
+            readCache ?? Mock.Of<IProxyReadCache>(),
+            accessor,
             NullLogger<EssForward.Handler>.Instance);
     }
 
