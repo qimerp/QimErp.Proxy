@@ -33,6 +33,7 @@ public static partial class AnonymousRequestTelemetry
         EssFeedPostsPath(),
         EssNewsPollVotePath(),
         EssSurveyAnonymousPath(),
+        EssSpeakUpAnonymousPath(),
         MobileSurveyAnonymousPath(),
     ];
 
@@ -183,6 +184,9 @@ public static partial class AnonymousRequestTelemetry
 
     [GeneratedRegex(@"^/(?:api/ess|ess/forward)/survey/(?:api/)?hr/surveys/(?:responses(?:/anonymous(?:/submit)?|/[^/]+/submit)?|[^/]+/responses/anonymous(?:/submit)?|public/.*)/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex EssSurveyAnonymousPath();
+
+    [GeneratedRegex(@"^/api/ess/speakup(?:/.*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex EssSpeakUpAnonymousPath();
 
     [GeneratedRegex(@"^/api/mobile/surveys/(?:responses(?:/anonymous(?:/submit)?|/[^/]+/submit)?|[^/]+/responses/anonymous(?:/submit)?)/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex MobileSurveyAnonymousPath();

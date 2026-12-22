@@ -1,4 +1,5 @@
 using Polly;
+using QimErp.Proxy.Ess.WebApi.Features.SpeakUp;
 using QimErp.Proxy.Shared.Http;
 using QimErp.Proxy.Shared.Telemetry;
 using QimErp.Shared.Common.ExceptionHandlers;
@@ -76,6 +77,8 @@ app.UseRouting();
 app.UseAnonymousRequestTelemetry();
 app.UseSerilogRequestLogging(AnonymousRequestTelemetry.ConfigureRequestLogging);
 app.UseAppSecurity(configuration);
+
+app.MapEssSpeakUpAnonymousEndpoints();
 
 var essGroup = app.MapGroup("").RequireAuthorization();
 foreach (var moduleType in assembly.GetTypes()

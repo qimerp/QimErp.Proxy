@@ -17,6 +17,7 @@ public class DownstreamOptions
     public string Recruitment { get; set; } = string.Empty;
     public string EmployeeEngagement { get; set; } = string.Empty;
     public string Operations { get; set; } = string.Empty;
+    public string Finance { get; set; } = string.Empty;
 
     public int TimeoutSeconds { get; set; } = 30;
     public int AttemptTimeoutSeconds { get; set; } = 10;

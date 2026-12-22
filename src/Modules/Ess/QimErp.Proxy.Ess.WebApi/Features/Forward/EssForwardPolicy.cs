@@ -17,6 +17,7 @@ public static partial class EssForwardPolicy
         AnonymousCertificateVerify(),
         AnonymousAdminDemo(),
         AnonymousPerformanceResync(),
+        AnonymousGovernanceSpeakUp(),
     ];
 
     private static readonly Dictionary<string, Rule[]> ServiceRules = BuildServiceRules();
@@ -198,6 +199,8 @@ public static partial class EssForwardPolicy
             ["payroll"] =
             [
                 Prefix("GET POST", "/payroll/dashboard"),
+                Exact("PUT DELETE", $"/payroll/dashboard/my-claims/{guid}"),
+                Exact("PUT", $"/payroll/dashboard/my-travel-authorizations/{guid}"),
                 Prefix("GET", "/payroll/direct-deposit"),
                 Prefix("GET", "/payroll/employees"),
                 Prefix("GET POST PUT DELETE", "/payroll/mobile-money"),
@@ -322,6 +325,14 @@ public static partial class EssForwardPolicy
                 Exact("POST", $"/notifications/inbox/{guid}/archive"),
                 Exact("POST", "/notifications/live/ticket"),
                 Exact("GET PUT", "/notifications/preferences"),
+                Exact("POST", "/governance/whistleblower"),
+                Exact("GET", "/governance/whistleblower/mine"),
+                Exact("GET", $"/governance/whistleblower/mine/{guid}"),
+                Exact("POST", $"/governance/whistleblower/mine/{guid}/messages"),
+                Exact("POST", "/governance/incidents"),
+                Exact("GET", "/governance/incidents/mine"),
+                Exact("GET", $"/governance/incidents/mine/{guid}"),
+                Exact("POST", $"/governance/incidents/mine/{guid}/notes"),
             ],
             ["core"] =
             [
@@ -365,6 +376,16 @@ public static partial class EssForwardPolicy
                 Exact("PATCH", $"/project/tasks/{guid}/progress"),
                 Prefix("GET", "/project/expenditure-types"),
                 Prefix("POST", "/project/ai"),
+            ],
+            ["finance"] =
+            [
+                Exact("GET", "/cash-management/imprest/categories"),
+                Exact("GET", "/cash/imprest/categories"),
+                Exact("GET POST", "/cash/imprest/my"),
+                Exact("GET", $"/cash/imprest/my/{guid}"),
+                Exact("POST", $"/cash/imprest/my/{guid}/retire"),
+                Exact("GET", "/cash/imprest/auto-debit/my-cases"),
+                Exact("POST", $"/cash/imprest/auto-debit/cases/{guid}/request-extension"),
             ],
         };
 
@@ -426,6 +447,9 @@ public static partial class EssForwardPolicy
 
     [GeneratedRegex(@"^/performance/admin/resync-workflow-definitions(?:/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AnonymousPerformanceResync();
+
+    [GeneratedRegex(@"^/governance/speakup(?:/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AnonymousGovernanceSpeakUp();
 
     [GeneratedRegex(@"^/hr/admin(?:/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HrAdminPrefix();
