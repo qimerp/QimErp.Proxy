@@ -300,9 +300,9 @@ public class EssForwardPolicyTests
     }
 
     [Fact]
-    public void Service_map_covers_fifteen_services()
+    public void Service_map_covers_sixteen_services()
     {
-        EssServiceRouteMap.Services.Should().HaveCount(15);
+        EssServiceRouteMap.Services.Should().HaveCount(16);
         EssServiceRouteMap.IsReservedServiceName("me").Should().BeTrue();
         EssServiceRouteMap.IsReservedServiceName("home").Should().BeTrue();
         EssServiceRouteMap.IsReservedServiceName("feed").Should().BeTrue();
@@ -316,6 +316,8 @@ public class EssForwardPolicyTests
         inv.Should().Be(DownstreamClientNames.Operations);
         EssServiceRouteMap.TryGetClientName("project", out var prj).Should().BeTrue();
         prj.Should().Be(DownstreamClientNames.Operations);
+        EssServiceRouteMap.TryGetClientName("finance", out var fin).Should().BeTrue();
+        fin.Should().Be(DownstreamClientNames.Finance);
     }
 
     [Fact]

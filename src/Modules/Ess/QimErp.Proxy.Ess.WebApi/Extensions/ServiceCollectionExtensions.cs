@@ -20,6 +20,7 @@ public static class ServiceCollectionExtensions
         services.RegisterClient(DownstreamClientNames.Recruitment, options.Recruitment, options.TimeoutSeconds);
         services.RegisterClient(DownstreamClientNames.EmployeeEngagement, options.EmployeeEngagement, options.TimeoutSeconds);
         services.RegisterClient(DownstreamClientNames.Operations, options.Operations, options.TimeoutSeconds);
+        services.RegisterClient(DownstreamClientNames.Finance, options.Finance, options.TimeoutSeconds);
 
         services.AddScoped<IIamDownstreamClient, IamDownstreamClient>();
         services.AddScoped<IPeopleDownstreamClient, PeopleDownstreamClient>();
