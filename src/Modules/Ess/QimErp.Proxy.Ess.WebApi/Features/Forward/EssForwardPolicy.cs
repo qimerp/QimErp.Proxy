@@ -350,6 +350,9 @@ public static partial class EssForwardPolicy
                 Exact("POST", "/workflow/reject"),
                 Exact("POST", "/workflow/return"),
                 Exact("POST", "/workflow/reassign"),
+                Exact("GET", "/workflow/my-actions"),
+                Exact("GET POST", "/workflow/delegations"),
+                Exact("POST", $"/workflow/delegations/{guid}/end"),
                 Exact("GET", $"/workflow/{guid}"),
             ],
             ["operations"] =
