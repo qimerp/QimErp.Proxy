@@ -94,6 +94,7 @@ builder.Services.AddRateLimiter(options =>
 
 // IAM tokens carry no employeeId claim; resolve once per request from People.
 builder.Services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
+builder.Services.AddScoped<QimErp.Proxy.Mobile.WebApi.Features.Approvals.MobileApprovalDecisionExecutor>();
 
 // Drop Temporal/workflow/actor services from AddCoreServices that this edge host never uses.
 var proxyUnusedServices = builder.Services

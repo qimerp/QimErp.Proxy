@@ -345,6 +345,8 @@ public static partial class EssForwardPolicy
                 Exact("GET", $"/workflow/configuration/{name}/{name}"),
                 Exact("GET", $"/workflow/templates/by-code/{name}"),
                 Exact("GET", "/workflow/pending-approvals"),
+                Exact("GET", "/workflow/pending-approvals/summary"),
+                Exact("GET", $"/workflow/review/{guid}"),
                 Exact("POST", "/workflow/my-submissions"),
                 Exact("GET", "/workflow/history"),
                 Exact("POST", "/workflow/approve"),
