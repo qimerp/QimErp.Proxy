@@ -18,29 +18,19 @@ public abstract class DownstreamHttpClientBase(
     protected abstract string ClientName { get; }
 
     protected async Task<Result<T>> GetAsync<T>(string relativeUrl, CancellationToken cancellationToken)
-    {
-        return await SendAsync<T>(HttpMethod.Get, relativeUrl, content: null, cancellationToken);
-    }
+        => await SendAsync<T>(HttpMethod.Get, relativeUrl, content: null, cancellationToken);
 
     protected async Task<Result<T>> PostAsync<T>(string relativeUrl, object? body, CancellationToken cancellationToken)
-    {
-        return await SendAsync<T>(HttpMethod.Post, relativeUrl, body, cancellationToken);
-    }
+        => await SendAsync<T>(HttpMethod.Post, relativeUrl, body, cancellationToken);
 
     protected async Task<Result<T>> PutAsync<T>(string relativeUrl, object? body, CancellationToken cancellationToken)
-    {
-        return await SendAsync<T>(HttpMethod.Put, relativeUrl, body, cancellationToken);
-    }
+        => await SendAsync<T>(HttpMethod.Put, relativeUrl, body, cancellationToken);
 
     protected async Task<Result<JsonElement>> GetRawAsync(string relativeUrl, CancellationToken cancellationToken)
-    {
-        return await SendAsync<JsonElement>(HttpMethod.Get, relativeUrl, content: null, cancellationToken);
-    }
+        => await SendAsync<JsonElement>(HttpMethod.Get, relativeUrl, content: null, cancellationToken);
 
     protected async Task<Result<JsonElement>> GetRawAnonymousAsync(string relativeUrl, CancellationToken cancellationToken)
-    {
-        return await SendAsync<JsonElement>(HttpMethod.Get, relativeUrl, content: null, formContent: null, anonymous: true, cancellationToken);
-    }
+        => await SendAsync<JsonElement>(HttpMethod.Get, relativeUrl, content: null, formContent: null, anonymous: true, extraHeaders: null, cancellationToken);
 
     public const long MaxFileBytes = 25 * 1024 * 1024;
     public const long MaxJsonResponseBytes = 10 * 1024 * 1024;
@@ -57,11 +47,7 @@ public abstract class DownstreamHttpClientBase(
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogWarning(
-                    "{Client} file download returned {StatusCode} for {Url}",
-                    ClientName,
-                    (int)response.StatusCode,
-                    relativeUrl);
+                logger.LogWarning("{Client} file download returned {StatusCode} for {Url}", ClientName, (int)response.StatusCode, relativeUrl);
                 return Result.WithFailure<DownstreamFile>(
                     new Error($"{ClientName}.HttpError", "Downstream request failed."),
                     code: ((int)response.StatusCode).ToString());
@@ -83,6 +69,13 @@ public abstract class DownstreamHttpClientBase(
 
             return Result.WithSuccess(new DownstreamFile(bytes, contentType, fileName));
         }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "{Client} file download timed out for {Url}", ClientName, relativeUrl);
+            return Result.WithFailure<DownstreamFile>(
+                new Error($"{ClientName}.Timeout", "Downstream service timed out."),
+                code: "504");
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "{Client} file download failed for {Url}", ClientName, relativeUrl);
@@ -92,27 +85,26 @@ public abstract class DownstreamHttpClientBase(
         }
     }
 
-    protected async Task<Result<JsonElement>> PostRawAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
-    {
-        return await SendAsync<JsonElement>(HttpMethod.Post, relativeUrl, body, cancellationToken);
-    }
+    protected Task<Result<JsonElement>> PostRawAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
+        => SendAsync<JsonElement>(HttpMethod.Post, relativeUrl, body, formContent: null, anonymous: false, extraHeaders: null, cancellationToken);
 
-    protected async Task<Result<JsonElement>> PostRawAnonymousAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
-    {
-        return await SendAsync<JsonElement>(HttpMethod.Post, relativeUrl, body, formContent: null, anonymous: true, cancellationToken);
-    }
+    protected Task<Result<JsonElement>> PostRawAsync(
+        string relativeUrl,
+        object? body,
+        IReadOnlyDictionary<string, string>? extraHeaders,
+        CancellationToken cancellationToken)
+        => SendAsync<JsonElement>(HttpMethod.Post, relativeUrl, body, formContent: null, anonymous: false, extraHeaders: extraHeaders, cancellationToken);
 
-    protected async Task<Result<JsonElement>> PutRawAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
-    {
-        return await SendAsync<JsonElement>(HttpMethod.Put, relativeUrl, body, cancellationToken);
-    }
+    protected Task<Result<JsonElement>> PostRawAnonymousAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
+        => SendAsync<JsonElement>(HttpMethod.Post, relativeUrl, body, formContent: null, anonymous: true, extraHeaders: null, cancellationToken);
 
-    protected async Task<Result<JsonElement>> PatchRawAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
-    {
-        return await SendAsync<JsonElement>(HttpMethod.Patch, relativeUrl, body, cancellationToken);
-    }
+    protected Task<Result<JsonElement>> PutRawAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
+        => SendAsync<JsonElement>(HttpMethod.Put, relativeUrl, body, cancellationToken);
 
-    protected async Task<Result<JsonElement>> PostFormRawAsync(
+    protected Task<Result<JsonElement>> PatchRawAsync(string relativeUrl, object? body, CancellationToken cancellationToken)
+        => SendAsync<JsonElement>(HttpMethod.Patch, relativeUrl, body, cancellationToken);
+
+    protected Task<Result<JsonElement>> PostFormRawAsync(
         string relativeUrl,
         IReadOnlyDictionary<string, object?> fields,
         CancellationToken cancellationToken)
@@ -125,22 +117,13 @@ public abstract class DownstreamHttpClientBase(
                 continue;
             }
 
-            form.Add(
-                new StringContent(
-                    Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty),
-                key);
+            form.Add(new StringContent(Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty), key);
         }
 
-        return await SendAsync<JsonElement>(
-            HttpMethod.Post,
-            relativeUrl,
-            content: null,
-            formContent: form,
-            anonymous: false,
-            cancellationToken);
+        return SendAsync<JsonElement>(HttpMethod.Post, relativeUrl, content: null, formContent: form, anonymous: false, extraHeaders: null, cancellationToken);
     }
 
-    protected async Task<Result<JsonElement>> PutFileFormRawAsync(
+    protected Task<Result<JsonElement>> PutFileFormRawAsync(
         string relativeUrl,
         string fieldName,
         Stream fileStream,
@@ -155,21 +138,11 @@ public abstract class DownstreamHttpClientBase(
             : new MediaTypeHeaderValue("application/octet-stream");
         form.Add(fileContent, fieldName, fileName);
 
-        return await SendAsync<JsonElement>(
-            HttpMethod.Put,
-            relativeUrl,
-            content: null,
-            formContent: form,
-            anonymous: false,
-            cancellationToken);
+        return SendAsync<JsonElement>(HttpMethod.Put, relativeUrl, content: null, formContent: form, anonymous: false, extraHeaders: null, cancellationToken);
     }
 
-    private async Task<Result<T>> SendAsync<T>(
-        HttpMethod method,
-        string relativeUrl,
-        object? content,
-        CancellationToken cancellationToken)
-        => await SendAsync<T>(method, relativeUrl, content, formContent: null, anonymous: false, cancellationToken);
+    private Task<Result<T>> SendAsync<T>(HttpMethod method, string relativeUrl, object? content, CancellationToken cancellationToken)
+        => SendAsync<T>(method, relativeUrl, content, formContent: null, anonymous: false, extraHeaders: null, cancellationToken);
 
     private async Task<Result<T>> SendAsync<T>(
         HttpMethod method,
@@ -177,87 +150,22 @@ public abstract class DownstreamHttpClientBase(
         object? content,
         HttpContent? formContent,
         bool anonymous,
+        IReadOnlyDictionary<string, string>? extraHeaders,
         CancellationToken cancellationToken)
     {
         try
         {
             var client = httpClientFactory.CreateClient(ClientName);
-            using var request = new HttpRequestMessage(method, relativeUrl.TrimStart('/'));
-            ApplyCallerHeaders(request, anonymous);
-
-            if (formContent is not null)
-            {
-                request.Content = formContent;
-            }
-            else if (content is not null)
-            {
-                request.Content = JsonContent.Create(content, options: JsonOptions);
-            }
-
+            using var request = BuildRequest(method, relativeUrl, content, formContent, anonymous, extraHeaders);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            var payload = await ReadCappedStringAsync(response.Content, MaxJsonResponseBytes, cancellationToken);
-            if (payload is null)
-            {
-                logger.LogWarning("{Client} response exceeded {MaxBytes} bytes for {Url}", ClientName, MaxJsonResponseBytes, relativeUrl);
-                return Result.WithFailure<T>(
-                    new Error($"{ClientName}.ResponseTooLarge", "Downstream response exceeded maximum allowed size."),
-                    code: "502");
-            }
-
-            if (string.IsNullOrWhiteSpace(payload))
-            {
-                if (response.IsSuccessStatusCode)
-                {
-                    return Result.WithSuccess(default(T)!);
-                }
-
-                return Result.WithFailure<T>(
-                    new Error($"{ClientName}.EmptyResponse", $"Downstream returned {(int)response.StatusCode} with empty body."),
-                    code: ((int)response.StatusCode).ToString());
-            }
-
-            DownstreamApiEnvelope<T>? envelope;
-            try
-            {
-                envelope = JsonSerializer.Deserialize<DownstreamApiEnvelope<T>>(payload, JsonOptions);
-            }
-            catch (JsonException ex)
-            {
-                logger.LogWarning(ex, "{Client} returned non-Result JSON for {Url}", ClientName, relativeUrl);
-                if (!response.IsSuccessStatusCode)
-                {
-                    logger.LogWarning(
-                        "{Client} HTTP {StatusCode} for {Url}",
-                        ClientName,
-                        (int)response.StatusCode,
-                        relativeUrl);
-                    return Result.WithFailure<T>(
-                        new Error($"{ClientName}.HttpError", "Downstream request failed."),
-                        code: ((int)response.StatusCode).ToString());
-                }
-
-                var raw = JsonSerializer.Deserialize<T>(payload, JsonOptions);
-                return Result.WithSuccess(raw!);
-            }
-
-            if (envelope is null)
-            {
-                return Result.WithFailure<T>(
-                    new Error($"{ClientName}.DeserializeFailed", "Unable to parse downstream response."),
-                    code: "500");
-            }
-
-            if (!response.IsSuccessStatusCode || envelope.IsFailure || !envelope.IsSuccess)
-            {
-                var errorCode = envelope.Error?.Code ?? $"{ClientName}.DownstreamFailure";
-                var errorMessage = envelope.Error?.Message ?? envelope.Message ?? "Downstream request failed.";
-                return Result.WithFailure<T>(
-                    new Error(errorCode, errorMessage),
-                    envelope.Message ?? errorMessage,
-                    envelope.Code ?? ((int)response.StatusCode).ToString());
-            }
-
-            return Result.WithSuccess(envelope.Data!, envelope.Message ?? "Request Sent Successfully", envelope.Code ?? "200");
+            return await ParseResponseAsync<T>(response, relativeUrl, cancellationToken);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "{Client} call timed out for {Url}", ClientName, relativeUrl);
+            return Result.WithFailure<T>(
+                new Error($"{ClientName}.Timeout", "Downstream service timed out."),
+                code: "504");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -267,6 +175,123 @@ public abstract class DownstreamHttpClientBase(
                 code: "503");
         }
     }
+
+    private HttpRequestMessage BuildRequest(
+        HttpMethod method,
+        string relativeUrl,
+        object? content,
+        HttpContent? formContent,
+        bool anonymous,
+        IReadOnlyDictionary<string, string>? extraHeaders)
+    {
+        var request = new HttpRequestMessage(method, relativeUrl.TrimStart('/'));
+        ApplyCallerHeaders(request, anonymous);
+        if (!anonymous && extraHeaders is not null)
+        {
+            AddExtraHeaders(request, extraHeaders);
+        }
+
+        if (formContent is not null)
+        {
+            request.Content = formContent;
+        }
+        else if (content is not null)
+        {
+            request.Content = JsonContent.Create(content, options: JsonOptions);
+        }
+
+        return request;
+    }
+
+    private static void AddExtraHeaders(HttpRequestMessage request, IReadOnlyDictionary<string, string> extraHeaders)
+    {
+        foreach (var (key, value) in extraHeaders)
+        {
+            if (string.IsNullOrWhiteSpace(key)
+                || string.IsNullOrWhiteSpace(value)
+                || value.Any(char.IsControl)
+                || request.Headers.Contains(key))
+            {
+                continue;
+            }
+
+            request.Headers.TryAddWithoutValidation(key, value);
+        }
+    }
+
+    private async Task<Result<T>> ParseResponseAsync<T>(
+        HttpResponseMessage response,
+        string relativeUrl,
+        CancellationToken cancellationToken)
+    {
+        var payload = await ReadCappedStringAsync(response.Content, MaxJsonResponseBytes, cancellationToken);
+        if (payload is null)
+        {
+            logger.LogWarning("{Client} response exceeded {MaxBytes} bytes for {Url}", ClientName, MaxJsonResponseBytes, relativeUrl);
+            return Result.WithFailure<T>(
+                new Error($"{ClientName}.ResponseTooLarge", "Downstream response exceeded maximum allowed size."),
+                code: "502");
+        }
+
+        var httpStatusCode = ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture);
+        if (string.IsNullOrWhiteSpace(payload))
+        {
+            return response.IsSuccessStatusCode
+                ? Result.WithSuccess(default(T)!)
+                : Result.WithFailure<T>(
+                    new Error($"{ClientName}.EmptyResponse", $"Downstream returned {httpStatusCode} with empty body."),
+                    code: httpStatusCode);
+        }
+
+        return ParseJsonPayload<T>(response, payload, relativeUrl, httpStatusCode);
+    }
+
+    private Result<T> ParseJsonPayload<T>(
+        HttpResponseMessage response,
+        string payload,
+        string relativeUrl,
+        string httpStatusCode)
+    {
+        DownstreamApiEnvelope<T>? envelope;
+        try
+        {
+            envelope = JsonSerializer.Deserialize<DownstreamApiEnvelope<T>>(payload, JsonOptions);
+        }
+        catch (JsonException ex)
+        {
+            logger.LogWarning(ex, "{Client} returned non-Result JSON for {Url}", ClientName, relativeUrl);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("{Client} HTTP {StatusCode} for {Url}", ClientName, httpStatusCode, relativeUrl);
+                return Result.WithFailure<T>(new Error($"{ClientName}.HttpError", "Downstream request failed."), code: httpStatusCode);
+            }
+
+            return Result.WithSuccess(JsonSerializer.Deserialize<T>(payload, JsonOptions)!);
+        }
+
+        if (envelope is null)
+        {
+            return Result.WithFailure<T>(new Error($"{ClientName}.DeserializeFailed", "Unable to parse downstream response."), code: "500");
+        }
+
+        if (!response.IsSuccessStatusCode || envelope.IsFailure || !envelope.IsSuccess)
+        {
+            var errorCode = envelope.Error?.Code ?? $"{ClientName}.DownstreamFailure";
+            var errorMessage = envelope.Error?.Message ?? envelope.Message ?? "Downstream request failed.";
+            var resolvedStatusCode = !response.IsSuccessStatusCode
+                ? httpStatusCode
+                : ResolveEnvelopeStatusCode(envelope.Code, "400");
+            return Result.WithFailure<T>(new Error(errorCode, errorMessage), envelope.Message ?? errorMessage, resolvedStatusCode);
+        }
+
+        return Result.WithSuccess(envelope.Data!, envelope.Message ?? "Request Sent Successfully", envelope.Code ?? "200");
+    }
+
+    private static string ResolveEnvelopeStatusCode(string? envelopeCode, string fallback)
+        => int.TryParse(envelopeCode, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+           && parsed is >= 400 and <= 599
+            ? parsed.ToString(CultureInfo.InvariantCulture)
+            : fallback;
 
     private static async Task<string?> ReadCappedStringAsync(
         HttpContent content,

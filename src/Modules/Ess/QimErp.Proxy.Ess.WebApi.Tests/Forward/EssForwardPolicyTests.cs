@@ -25,6 +25,8 @@ public class EssForwardPolicyTests
     [InlineData("workflow", "GET", "/workflow/configuration/HR/Employee")]
     [InlineData("workflow", "GET", "/workflow/templates/by-code/EMP-CREATE")]
     [InlineData("workflow", "GET", "/workflow/pending-approvals")]
+    [InlineData("workflow", "GET", "/workflow/pending-approvals/summary")]
+    [InlineData("workflow", "GET", "/workflow/review/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01")]
     [InlineData("workflow", "GET", "/workflow/history")]
     [InlineData("workflow", "POST", "/workflow/approve")]
     [InlineData("workflow", "POST", "/workflow/reject")]

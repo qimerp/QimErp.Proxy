@@ -38,6 +38,13 @@ public static partial class ProxyReadCacheKeys
     public static string MobileFeed(string tenantId, string userId, string companyScope)
         => $"proxy:mobile:feed:{tenantId}:{userId}:{NormalizeCompanyScope(companyScope)}";
 
+    public static string MobileApprovalDecision(
+        string tenantId,
+        string userId,
+        string companyScope,
+        string idempotencyKey)
+        => $"proxy:mobile:approval:{tenantId}:{userId}:{NormalizeCompanyScope(companyScope)}:{HashPayload(idempotencyKey)}";
+
     public static string NormalizeCompanyScope(string? companyScope)
     {
         if (string.IsNullOrWhiteSpace(companyScope))

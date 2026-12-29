@@ -12,6 +12,8 @@ public static class DownstreamCallerHeaders
 
     private const string CompanyScopeClaim = "companyScope";
     private const string CompanyIdsClaim = "companyIds";
+    private const string DefaultCompanyIdClaim = "defaultCompanyId";
+    private const string CompanyIdClaim = "companyId";
     private const string ScopeAll = "all";
     private const string ScopeList = "list";
 
@@ -102,6 +104,10 @@ public static class DownstreamCallerHeaders
             {
                 companyId = parsedId;
             }
+            else if (string.IsNullOrWhiteSpace(rawCompanyId))
+            {
+                companyId = ResolveDefaultGuidFromClaims(claims);
+            }
 
             if (!string.IsNullOrWhiteSpace(rawCompanyScope))
             {
@@ -132,6 +138,18 @@ public static class DownstreamCallerHeaders
         if (TryNormalizeGuid(rawCompanyId, out var normalizedId) && allowed.Contains(normalizedId))
         {
             companyId = normalizedId;
+        }
+        else if (string.IsNullOrWhiteSpace(rawCompanyId))
+        {
+            var fallback = ResolveDefaultGuidFromClaims(claims);
+            if (fallback is not null && allowed.Contains(fallback))
+            {
+                companyId = fallback;
+            }
+            else if (allowed.Count == 1)
+            {
+                companyId = allowed.First();
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(rawCompanyScope))
@@ -168,6 +186,17 @@ public static class DownstreamCallerHeaders
         }
 
         return allowed;
+    }
+
+    private static string? ResolveDefaultGuidFromClaims(IEnumerable<Claim> claims)
+    {
+        var claimList = claims as IReadOnlyCollection<Claim> ?? claims.ToList();
+        var rawDefault = claimList
+            .FirstOrDefault(c => c.Type.Equals(DefaultCompanyIdClaim, StringComparison.OrdinalIgnoreCase))
+            ?.Value
+            ?? claimList.FirstOrDefault(c => c.Type.Equals(CompanyIdClaim, StringComparison.OrdinalIgnoreCase))?.Value;
+
+        return TryNormalizeGuid(rawDefault, out var parsed) ? parsed : null;
     }
 
     private static bool TryNormalizeGuid(string? raw, out string normalized)

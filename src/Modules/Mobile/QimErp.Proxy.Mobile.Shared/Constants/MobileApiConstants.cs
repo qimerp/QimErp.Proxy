@@ -25,6 +25,7 @@ public static class MobileApiConstants
         public const string Notifications = "Mobile.Notifications";
         public const string Audit = "Mobile.Audit";
         public const string Voice = "Mobile.Voice";
+        public const string Capabilities = "Mobile.Capabilities";
     }
 
     public static class Url
@@ -64,8 +65,16 @@ public static class MobileApiConstants
         public const string LoansRequest = $"{Base}/loans/request";
         public const string AdvancesRequest = $"{Base}/advances/request";
         public const string ApprovalsPending = $"{Base}/approvals/pending";
+        public const string ApprovalsSummary = $"{Base}/approvals/summary";
+        public const string ApprovalsReview = $"{Base}/approvals/review/{{approvalRequestId}}";
+        public const string ApprovalsReviewById = $"{Base}/approvals/{{approvalRequestId}}/review";
         public const string ApprovalsApprove = $"{Base}/approvals/approve";
         public const string ApprovalsReject = $"{Base}/approvals/reject";
+        public const string ApprovalsReturn = $"{Base}/approvals/return";
+        public const string ApprovalsStatus = $"{Base}/approvals/{{workflowId}}/status";
+        public const string ApprovalsHistory = $"{Base}/approvals/history";
+        public const string ApprovalsMySubmissions = $"{Base}/approvals/my-submissions";
+        public const string Capabilities = $"{Base}/capabilities";
         public const string PayslipsPage = $"{Base}/payslips/page";
         public const string PayslipDetail = $"{Base}/payslips/{{id}}";
         public const string PayslipAcknowledge = $"{Base}/payslips/{{id}}/acknowledge";
@@ -194,8 +203,14 @@ public static class MobileApiConstants
         public const string LeaveTravelMyPage = "api/hr/leave/travel-permissions/my/page";
         public const string LeaveTravelCreate = "api/hr/leave/travel-permissions";
         public const string WorkflowPending = "api/workflow/pending-approvals";
+        public const string WorkflowPendingSummary = "api/workflow/pending-approvals/summary";
+        public const string WorkflowReview = "api/workflow/review/{0}";
         public const string WorkflowApprove = "api/workflow/approve";
         public const string WorkflowReject = "api/workflow/reject";
+        public const string WorkflowReturn = "api/workflow/return";
+        public const string WorkflowById = "api/workflow/{0}";
+        public const string WorkflowHistory = "api/workflow/history";
+        public const string WorkflowMySubmissions = "api/workflow/my-submissions";
         public const string PayrollPayslipsPage = "api/payroll/dashboard/my-payslips/page";
         public const string PayrollSummary = "api/payroll/dashboard/my-summary";
         public const string PayrollPayslip = "api/payroll/payslips/{0}";
