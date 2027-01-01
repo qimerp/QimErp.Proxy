@@ -26,34 +26,23 @@ public static class GetEssHome
                 companyScope);
             var response = await readCache.GetOrCreateAsync(
                 cacheKey,
-                ct => ComposeAsync(ct),
+                ComposeAsync,
+                shouldCache: static r => r.DegradedSections.Count == 0,
                 cancellationToken);
             return Result.WithSuccess(response);
         }
 
+        private static readonly TimeSpan SectionTimeout = TimeSpan.FromSeconds(8);
+
         private async Task<EssHomeResponse> ComposeAsync(CancellationToken cancellationToken)
         {
-            var employeeId = await currentEmployeeResolver.ResolveAsync(cancellationToken);
-
-            Task<(string Section, JsonElement? Data, bool Failed)> essHomeTask;
-            if (employeeId is { } resolvedEmployeeId)
-            {
-                essHomeTask = TrySectionAsync(
-                    performanceClient.GetEssHomeAsync(resolvedEmployeeId, cancellationToken),
-                    "essHome",
-                    cancellationToken);
-            }
-            else
-            {
-                essHomeTask = Task.FromResult<(string, JsonElement?, bool)>(("essHome", null, true));
-            }
-
+            var essHomeTask = ResolveEssHomeAsync(cancellationToken);
             var leaveTask = TrySectionAsync(
-                leaveClient.GetBalanceAsync(cancellationToken), "leaveBalance", cancellationToken);
+                ct => leaveClient.GetBalanceAsync(ct), "leaveBalance", cancellationToken);
             var workflowTask = TrySectionAsync(
-                workflowClient.GetPendingAsync(1, 5, cancellationToken), "pendingApprovals", cancellationToken);
+                ct => workflowClient.GetPendingAsync(1, 5, ct), "pendingApprovals", cancellationToken);
             var payrollTask = TrySectionAsync(
-                payrollClient.GetMySummaryAsync(cancellationToken), "payrollSummary", cancellationToken);
+                ct => payrollClient.GetMySummaryAsync(ct), "payrollSummary", cancellationToken);
 
             var sections = await Task.WhenAll(essHomeTask, leaveTask, workflowTask, payrollTask);
 
@@ -70,15 +59,56 @@ public static class GetEssHome
             };
         }
 
+        private async Task<(string Section, JsonElement? Data, bool Failed)> ResolveEssHomeAsync(
+            CancellationToken cancellationToken)
+        {
+            Guid? employeeId;
+            using var resolveCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            resolveCts.CancelAfter(SectionTimeout);
+            try
+            {
+                employeeId = await currentEmployeeResolver.ResolveAsync(resolveCts.Token)
+                    .WaitAsync(resolveCts.Token);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (OperationCanceledException)
+            {
+                return ("essHome", null, true);
+            }
+            catch (TimeoutException)
+            {
+                return ("essHome", null, true);
+            }
+            catch (HttpRequestException)
+            {
+                return ("essHome", null, true);
+            }
+
+            if (employeeId is not { } resolvedEmployeeId)
+            {
+                return ("essHome", null, true);
+            }
+
+            return await TrySectionAsync(
+                ct => performanceClient.GetEssHomeAsync(resolvedEmployeeId, ct),
+                "essHome",
+                cancellationToken);
+        }
+
         private static async Task<(string Section, JsonElement? Data, bool Failed)> TrySectionAsync(
-            Task<Result<JsonElement>> task,
+            Func<CancellationToken, Task<Result<JsonElement>>> action,
             string section,
             CancellationToken cancellationToken)
         {
+            using var sectionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            sectionCts.CancelAfter(SectionTimeout);
             try
             {
-                var result = await task.WaitAsync(TimeSpan.FromSeconds(8), cancellationToken);
-                if (result.IsSuccess)
+                var result = await action(sectionCts.Token).WaitAsync(sectionCts.Token);
+                if (result is { IsSuccess: true })
                 {
                     return (section, result.Data, false);
                 }
@@ -89,11 +119,11 @@ public static class GetEssHome
             {
                 throw;
             }
-            catch (TimeoutException)
+            catch (OperationCanceledException)
             {
                 return (section, null, true);
             }
-            catch (TaskCanceledException)
+            catch (TimeoutException)
             {
                 return (section, null, true);
             }

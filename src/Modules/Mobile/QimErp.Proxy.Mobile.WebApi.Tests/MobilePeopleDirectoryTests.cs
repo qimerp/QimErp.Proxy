@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.AspNetCore.Http;
 using Moq;
 using QFace.Sdk.Extensions;
 using QimErp.Proxy.Mobile.Shared.Clients;
@@ -12,8 +13,10 @@ public class MobilePeopleDirectoryTests
     [Fact]
     public async Task Directory_forwards_search_body()
     {
+        object? captured = null;
         var people = new Mock<IPeopleDownstreamClient>();
         people.Setup(x => x.GetDirectoryAsync(It.IsAny<object>(), It.IsAny<CancellationToken>()))
+            .Callback<object, CancellationToken>((b, _) => captured = b)
             .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{"items":[],"totalCount":0}""").RootElement));
 
         var handler = new GetMobilePeopleDirectory.Handler(people.Object);
@@ -27,11 +30,62 @@ public class MobilePeopleDirectoryTests
             CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        people.Verify(
-            x => x.GetDirectoryAsync(
-                It.Is<object>(b => b.ToString()!.Contains("ada")),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
+        JsonSerializer.Serialize(captured).Should().Contain("\"ada\"").And.Contain("\"pageSize\":50");
+        people.Verify(x => x.GetDirectoryAsync(It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(500, 100)]
+    [InlineData(0, 1)]
+    [InlineData(-10, 1)]
+    [InlineData(25, 25)]
+    public async Task Directory_clamps_page_size_to_1_through_100(int requestedPageSize, int expectedPageSize)
+    {
+        object? captured = null;
+        var people = new Mock<IPeopleDownstreamClient>();
+        people.Setup(x => x.GetDirectoryAsync(It.IsAny<object>(), It.IsAny<CancellationToken>()))
+            .Callback<object, CancellationToken>((b, _) => captured = b)
+            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{"items":[],"totalCount":0}""").RootElement));
+
+        var handler = new GetMobilePeopleDirectory.Handler(people.Object);
+
+        var result = await handler.Handle(
+            new GetMobilePeopleDirectory.Command
+            {
+                Body = JsonDocument.Parse($$"""{"pageNumber":1,"pageSize":{{requestedPageSize}}}""").RootElement
+            },
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(captured));
+        doc.RootElement.GetProperty("pageSize").GetInt32().Should().Be(expectedPageSize);
+    }
+
+    [Fact]
+    public async Task Directory_empty_body_does_not_throw_json_exception()
+    {
+        var emptyStreamContext = new DefaultHttpContext();
+        emptyStreamContext.Request.Body = new MemoryStream(Array.Empty<byte>());
+
+        var body = await GetMobilePeopleDirectory.ReadBodyOrEmptyObjectAsync(
+            emptyStreamContext.Request,
+            CancellationToken.None);
+
+        body.ValueKind.Should().Be(JsonValueKind.Object);
+
+        object? captured = null;
+        var people = new Mock<IPeopleDownstreamClient>();
+        people.Setup(x => x.GetDirectoryAsync(It.IsAny<object>(), It.IsAny<CancellationToken>()))
+            .Callback<object, CancellationToken>((b, _) => captured = b)
+            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{"items":[],"totalCount":0}""").RootElement));
+
+        var handler = new GetMobilePeopleDirectory.Handler(people.Object);
+        var result = await handler.Handle(new GetMobilePeopleDirectory.Command { Body = body }, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(captured));
+        doc.RootElement.GetProperty("pageNumber").GetInt32().Should().Be(1);
+        doc.RootElement.GetProperty("pageSize").GetInt32().Should().Be(100);
     }
 
     [Fact]

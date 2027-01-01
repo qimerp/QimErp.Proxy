@@ -1,6 +1,11 @@
+using System.Net;
+using System.Text;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Moq.Protected;
 using QFace.Sdk.Extensions;
 using QimErp.Proxy.Mobile.Shared.Clients;
 using QimErp.Proxy.Mobile.WebApi.Features.Performance;
@@ -88,6 +93,52 @@ public class MobilePerformancePassthroughTests
         performance.Verify(
             x => x.GetTeamReviewsAsync(reviewerId, It.IsAny<object>(), It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task PerformanceDownstreamClient_GetTeamReviewsAsync_sends_flat_payload_with_enforced_reviewer()
+    {
+        string? capturedBody = null;
+        var httpHandler = new Mock<HttpMessageHandler>();
+        httpHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .Returns(async (HttpRequestMessage request, CancellationToken ct) =>
+            {
+                capturedBody = await request.Content!.ReadAsStringAsync(ct);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        """{"data":{"items":[]},"isSuccess":true,"isFailure":false,"message":"ok","code":"200"}""",
+                        Encoding.UTF8,
+                        "application/json")
+                };
+            });
+
+        var factory = new Mock<IHttpClientFactory>();
+        factory.Setup(f => f.CreateClient(DownstreamClientNames.Performance))
+            .Returns(new HttpClient(httpHandler.Object) { BaseAddress = new Uri("http://localhost:6150/") });
+
+        var client = new PerformanceDownstreamClient(
+            factory.Object,
+            new HttpContextAccessor { HttpContext = new DefaultHttpContext() },
+            NullLogger<PerformanceDownstreamClient>.Instance);
+
+        var reviewerId = Guid.NewGuid();
+        var body = JsonDocument.Parse("""{"pageNumber":2,"status":"InProgress","reviewerEmployeeId":"spoofed"}""").RootElement;
+
+        var result = await client.GetTeamReviewsAsync(reviewerId, body);
+
+        result.IsSuccess.Should().BeTrue();
+        capturedBody.Should().NotBeNull();
+        using var doc = JsonDocument.Parse(capturedBody!);
+        doc.RootElement.TryGetProperty("body", out _).Should().BeFalse();
+        doc.RootElement.GetProperty("pageNumber").GetInt32().Should().Be(2);
+        doc.RootElement.GetProperty("pageSize").GetInt32().Should().Be(100);
+        doc.RootElement.GetProperty("status").GetString().Should().Be("InProgress");
+        doc.RootElement.GetProperty("reviewerEmployeeId").GetString().Should().Be(reviewerId.ToString());
     }
 
     [Fact]

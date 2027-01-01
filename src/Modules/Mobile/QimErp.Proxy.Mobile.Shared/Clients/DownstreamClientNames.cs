@@ -11,4 +11,5 @@ public static class DownstreamClientNames
     public const string Benefit = "MobileDownstream.Benefit";
     public const string Surveys = "MobileDownstream.Surveys";
     public const string Notifications = "MobileDownstream.Notifications";
+    public const string EmployeeEngagement = "MobileDownstream.EmployeeEngagement";
 }

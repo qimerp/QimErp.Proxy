@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'src/Modules/**'
+      - 'src/Shared/**'
       - 'Directory.*.props'
       - 'NuGet.Config'
       - '.github/scripts/**'
@@ -99,14 +100,18 @@ jobs:
         run: |
           dotnet restore src/Modules/Mobile/QimErp.Proxy.Mobile.WebApi/QimErp.Proxy.Mobile.WebApi.csproj
           dotnet restore src/Modules/Mobile/QimErp.Proxy.Mobile.WebApi.Tests/QimErp.Proxy.Mobile.WebApi.Tests.csproj
+          dotnet restore src/Modules/Ess/QimErp.Proxy.Ess.WebApi/QimErp.Proxy.Ess.WebApi.csproj
+          dotnet restore src/Modules/Ess/QimErp.Proxy.Ess.WebApi.Tests/QimErp.Proxy.Ess.WebApi.Tests.csproj
 
       - name: Build
         run: |
           dotnet build src/Modules/Mobile/QimErp.Proxy.Mobile.WebApi.Tests/QimErp.Proxy.Mobile.WebApi.Tests.csproj -c Release --no-restore -m:3 -nodeReuse:false -p:UseSharedCompilation=false
+          dotnet build src/Modules/Ess/QimErp.Proxy.Ess.WebApi.Tests/QimErp.Proxy.Ess.WebApi.Tests.csproj -c Release --no-restore -m:3 -nodeReuse:false -p:UseSharedCompilation=false
 
       - name: Test
         run: |
           dotnet test src/Modules/Mobile/QimErp.Proxy.Mobile.WebApi.Tests/QimErp.Proxy.Mobile.WebApi.Tests.csproj -c Release --no-build --verbosity normal
+          dotnet test src/Modules/Ess/QimErp.Proxy.Ess.WebApi.Tests/QimErp.Proxy.Ess.WebApi.Tests.csproj -c Release --no-build --verbosity normal
 
   build:
     name: Build & Push ${{ matrix.service }}

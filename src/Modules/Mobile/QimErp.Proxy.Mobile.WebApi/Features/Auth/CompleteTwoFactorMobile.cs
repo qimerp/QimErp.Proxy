@@ -37,6 +37,7 @@ public class CompleteTwoFactorMobileEndpoint : ICarterModule
         app.MapPost(MobileApiConstants.Url.AuthCompleteTwoFactor,
                 [AllowAnonymous] async ([FromBody] CompleteTwoFactorMobile.Command command, ISender sender, CancellationToken cancellationToken) =>
                     (await sender.Send(command, cancellationToken)).ToIResult())
+            .RequireRateLimiting(MobileApiConstants.RateLimiting.AnonymousAuthPolicy)
             .WithTags(MobileApiConstants.Tags.Auth)
             .WithName("MobileCompleteTwoFactor")
             .WithSummary("Mobile ESS complete 2FA login");

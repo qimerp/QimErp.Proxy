@@ -16,6 +16,10 @@ public static class EssServiceRouteMap
         ["iam"] = DownstreamClientNames.Iam,
         ["core"] = DownstreamClientNames.Iam,
         ["workflow"] = DownstreamClientNames.Workflow,
+        ["operations"] = DownstreamClientNames.Operations,
+        ["inventory"] = DownstreamClientNames.Operations,
+        ["project"] = DownstreamClientNames.Operations,
+        ["finance"] = DownstreamClientNames.Finance,
     };
 
     public static IReadOnlyCollection<string> Services => ClientByService.Keys;
@@ -25,5 +29,6 @@ public static class EssServiceRouteMap
 
     public static bool IsReservedServiceName(string service)
         => service.Equals("me", StringComparison.OrdinalIgnoreCase)
-           || service.Equals("home", StringComparison.OrdinalIgnoreCase);
+           || service.Equals("home", StringComparison.OrdinalIgnoreCase)
+           || service.Equals("feed", StringComparison.OrdinalIgnoreCase);
 }
