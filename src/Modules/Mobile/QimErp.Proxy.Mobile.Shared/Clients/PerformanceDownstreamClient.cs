@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace QimErp.Proxy.Mobile.Shared.Clients;
 
 public interface IPerformanceDownstreamClient
@@ -30,13 +32,56 @@ public sealed class PerformanceDownstreamClient(
         => PostRawAsync(MobileApiConstants.Downstream.PerformanceReviewsPage, body, cancellationToken);
 
     public Task<Result<JsonElement>> GetTeamReviewsAsync(Guid reviewerEmployeeId, object body, CancellationToken cancellationToken = default)
-        => PostRawAsync(MobileApiConstants.Downstream.PerformanceReviewsPage, new
+    {
+        var payload = new JsonObject();
+        if (body is JsonElement element && element.ValueKind == JsonValueKind.Object)
         {
-            pageNumber = 1,
-            pageSize = 100,
-            reviewerEmployeeId = reviewerEmployeeId.ToString(),
-            body
-        }, cancellationToken);
+            if (JsonNode.Parse(element.GetRawText()) is JsonObject parsed)
+            {
+                foreach (var (key, value) in parsed)
+                {
+                    payload[key] = value?.DeepClone();
+                }
+            }
+        }
+        else if (body is not null && JsonSerializer.SerializeToNode(body) is JsonObject serialized)
+        {
+            foreach (var (key, value) in serialized)
+            {
+                payload[key] = value?.DeepClone();
+            }
+        }
+
+        if (!HasPropertyIgnoreCase(payload, "pageNumber"))
+        {
+            payload["pageNumber"] = 1;
+        }
+
+        if (!HasPropertyIgnoreCase(payload, "pageSize"))
+        {
+            payload["pageSize"] = 100;
+        }
+
+        RemovePropertyIgnoreCase(payload, "reviewerEmployeeId");
+        payload["reviewerEmployeeId"] = reviewerEmployeeId.ToString();
+
+        return PostRawAsync(MobileApiConstants.Downstream.PerformanceReviewsPage, payload, cancellationToken);
+    }
+
+    private static bool HasPropertyIgnoreCase(JsonObject obj, string name)
+        => obj.Any(kv => kv.Key.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static void RemovePropertyIgnoreCase(JsonObject obj, string name)
+    {
+        var keys = obj
+            .Where(kv => kv.Key.Equals(name, StringComparison.OrdinalIgnoreCase))
+            .Select(kv => kv.Key)
+            .ToList();
+        foreach (var key in keys)
+        {
+            obj.Remove(key);
+        }
+    }
 
     public Task<Result<JsonElement>> GetReviewAsync(Guid reviewId, CancellationToken cancellationToken = default)
         => GetRawAsync(string.Format(MobileApiConstants.Downstream.PerformanceReview, reviewId), cancellationToken);

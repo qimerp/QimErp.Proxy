@@ -31,8 +31,8 @@ public class GetMobileProfileDocumentsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.ProfileDocuments,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileProfileDocuments.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileProfileDocuments.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileProfileDocuments")
             .WithSummary("Mobile ESS profile documents");

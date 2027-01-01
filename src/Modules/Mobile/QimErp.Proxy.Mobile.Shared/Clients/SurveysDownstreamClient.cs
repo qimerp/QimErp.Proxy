@@ -7,6 +7,8 @@ public interface ISurveysDownstreamClient
     Task<Result<JsonElement>> StartResponseAsync(object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> SaveProgressAsync(Guid responseId, object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> SubmitResponseAsync(Guid responseId, object? body, CancellationToken cancellationToken = default);
+    Task<Result<JsonElement>> SaveAnonymousProgressAsync(object body, CancellationToken cancellationToken = default);
+    Task<Result<JsonElement>> SubmitAnonymousResponseAsync(object body, CancellationToken cancellationToken = default);
 }
 
 public sealed class SurveysDownstreamClient(
@@ -31,4 +33,10 @@ public sealed class SurveysDownstreamClient(
 
     public Task<Result<JsonElement>> SubmitResponseAsync(Guid responseId, object? body, CancellationToken cancellationToken = default)
         => PostRawAsync(string.Format(MobileApiConstants.Downstream.SurveysSubmitResponse, responseId), body ?? new { }, cancellationToken);
+
+    public Task<Result<JsonElement>> SaveAnonymousProgressAsync(object body, CancellationToken cancellationToken = default)
+        => PutRawAsync(MobileApiConstants.Downstream.SurveysAnonymousSave, body, cancellationToken);
+
+    public Task<Result<JsonElement>> SubmitAnonymousResponseAsync(object body, CancellationToken cancellationToken = default)
+        => PostRawAsync(MobileApiConstants.Downstream.SurveysAnonymousSubmit, body, cancellationToken);
 }

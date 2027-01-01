@@ -19,14 +19,27 @@ public class DownloadMobilePayslipPdfEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.PayslipDownload,
-                [Authorize] async (Guid id, ISender sender) =>
+                [Authorize] async (
+                    HttpContext httpContext,
+                    Guid id,
+                    ICurrentUserService currentUser,
+                    ISender sender,
+                    CancellationToken cancellationToken) =>
                 {
-                    var result = await sender.Send(new DownloadMobilePayslipPdf.Query { Id = id });
+                    MobileResponseHeaders.ApplyNoStore(httpContext.Response);
+                    var contextResult = MobileCompanyContext.Validate(httpContext, currentUser);
+                    if (contextResult.IsFailure)
+                    {
+                        return contextResult.ToMobileIResult();
+                    }
+
+                    var result = await sender.Send(new DownloadMobilePayslipPdf.Query { Id = id }, cancellationToken);
                     if (result.IsSuccess && result.Data != null)
                     {
                         return Results.File(result.Data.Content, result.Data.ContentType, result.Data.FileName);
                     }
-                    return result.ToIResult();
+
+                    return result.ToMobileIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Payslips)
             .WithName("MobilePayslipDownload")

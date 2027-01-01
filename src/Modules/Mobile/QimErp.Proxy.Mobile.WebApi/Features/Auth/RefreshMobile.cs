@@ -33,8 +33,9 @@ public class RefreshMobileEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.AuthRefresh,
-                [AllowAnonymous] async ([FromBody] RefreshMobile.Command command, ISender sender) =>
-                    (await sender.Send(command)).ToIResult())
+                [AllowAnonymous] async ([FromBody] RefreshMobile.Command command, ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(command, cancellationToken)).ToIResult())
+            .RequireRateLimiting(MobileApiConstants.RateLimiting.AnonymousAuthPolicy)
             .WithTags(MobileApiConstants.Tags.Auth)
             .WithName("MobileRefresh")
             .WithSummary("Mobile ESS token refresh");

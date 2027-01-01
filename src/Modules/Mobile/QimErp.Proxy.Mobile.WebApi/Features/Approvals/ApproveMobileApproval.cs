@@ -1,4 +1,4 @@
-using System.Text.Json;
+using QimErp.Proxy.Mobile.WebApi.Features.Notifications;
 
 namespace QimErp.Proxy.Mobile.WebApi.Features.Approvals;
 
@@ -9,15 +9,19 @@ public static class ApproveMobileApproval
         public JsonElement Body { get; set; }
     }
 
-    public class Handler(IWorkflowDownstreamClient workflowClient) : IRequestHandler<Command, Result<JsonElement>>
+    public class Handler(
+        IWorkflowDownstreamClient workflowClient,
+        MobileApprovalDecisionExecutor executor)
+        : IRequestHandler<Command, Result<JsonElement>>
     {
         public Task<Result<JsonElement>> Handle(Command request, CancellationToken cancellationToken)
-        {
-            object body = request.Body.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
-                ? new { }
-                : JsonSerializer.Deserialize<object>(request.Body.GetRawText())!;
-            return workflowClient.ApproveAsync(body, cancellationToken);
-        }
+            => executor.ExecuteAsync(
+                request.Body,
+                action: "approve",
+                reasonPropertyName: "comments",
+                requireReason: false,
+                downstreamCall: workflowClient.ApproveAsync,
+                cancellationToken: cancellationToken);
     }
 }
 
@@ -26,13 +30,20 @@ public class ApproveMobileApprovalEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.ApprovalsApprove,
-                [Authorize] async (HttpRequest httpRequest, ISender sender) =>
+                [Authorize] async (HttpContext httpContext, ISender sender, CancellationToken cancellationToken) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body);
-                    var command = new ApproveMobileApproval.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command)).ToIResult();
+                    MobileResponseHeaders.ApplyNoStore(httpContext.Response);
+                    var (ok, body, error) = await GetMobileNotifications.TryReadBodyOrEmptyObjectAsync(httpContext.Request, cancellationToken);
+                    if (!ok)
+                    {
+                        return error!;
+                    }
+
+                    var command = new ApproveMobileApproval.Command { Body = body };
+                    return (await sender.Send(command, cancellationToken)).ToMobileIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Approvals)
-            .WithName("MobileApprove");
+            .WithName("MobileApprove")
+            .WithSummary("Approve an open workflow step (canonical IDs, expectedCompanyId & Idempotency-Key required)");
     }
 }

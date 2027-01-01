@@ -18,8 +18,8 @@ public class GetMobilePeopleFiltersEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.PeopleFilters,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobilePeopleFilters.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobilePeopleFilters.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.People)
             .WithName("MobilePeopleFilters")
             .WithSummary("Mobile ESS people directory filters");

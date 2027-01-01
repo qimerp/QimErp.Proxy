@@ -21,10 +21,10 @@ public class GetMobileHolidaysEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.TimeOffHolidays,
-                [Authorize] async (int? year, ISender sender) =>
+                [Authorize] async (int? year, ISender sender, CancellationToken cancellationToken) =>
                 {
                     var query = new GetMobileHolidays.Query { Year = year };
-                    return (await sender.Send(query)).ToIResult();
+                    return (await sender.Send(query, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.TimeOff)
             .WithName("MobileTimeOffHolidays")

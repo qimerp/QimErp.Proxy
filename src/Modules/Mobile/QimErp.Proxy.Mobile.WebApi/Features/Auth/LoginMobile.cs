@@ -36,8 +36,9 @@ public class LoginMobileEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.AuthLogin,
-                [AllowAnonymous] async ([FromBody] LoginMobile.Command command, ISender sender) =>
-                    (await sender.Send(command)).ToIResult())
+                [AllowAnonymous] async ([FromBody] LoginMobile.Command command, ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(command, cancellationToken)).ToIResult())
+            .RequireRateLimiting(MobileApiConstants.RateLimiting.AnonymousAuthPolicy)
             .WithTags(MobileApiConstants.Tags.Auth)
             .WithName("MobileLogin")
             .WithSummary("Mobile ESS login");

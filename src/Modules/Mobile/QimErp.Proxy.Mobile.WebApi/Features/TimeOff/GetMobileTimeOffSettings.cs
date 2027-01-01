@@ -18,8 +18,8 @@ public class GetMobileTimeOffSettingsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.TimeOffSettings,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileTimeOffSettings.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileTimeOffSettings.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.TimeOff)
             .WithName("MobileTimeOffSettings")
             .WithSummary("Mobile ESS time-off settings");

@@ -42,7 +42,7 @@ public class EssForwardMultipartTests : IClassFixture<EssInMemoryWebAppFactory>
             Headers = { ContentType = new MediaTypeHeaderValue("text/plain") }
         }, "file", "note.txt");
 
-        var response = await client.PostAsync($"{EssApiConstants.Url.Base}/hr/hr/documents", form);
+        var response = await client.PostAsync($"{EssApiConstants.Url.Base}/hr/hr/employees/0193a5b2-7c41-7d3e-9a10-4f2b8c6d1e01/documents", form);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         contentType.Should().NotBeNull();

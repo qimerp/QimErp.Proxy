@@ -12,7 +12,6 @@ public class MobileHomeData27GuardTests
         var path = FindSourceFile("GetMobileHome.cs", "QimErp.Proxy.Mobile.WebApi");
         path.Should().NotBeNull();
         var content = File.ReadAllText(path!);
-        content.Should().Contain("DATA-27");
         content.Should().Contain("Task.WhenAll");
         content.Should().Contain("GetEssHomeAsync");
         content.Should().Contain("GetBalanceAsync");

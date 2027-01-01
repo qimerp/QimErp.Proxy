@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace QimErp.Proxy.Mobile.WebApi.Features.Payslips;
 
 public static class AcknowledgeMobilePayslip
@@ -21,10 +19,22 @@ public class AcknowledgeMobilePayslipEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.PayslipAcknowledge,
-                [Authorize] async (Guid id, ISender sender) =>
+                [Authorize] async (
+                    HttpContext httpContext,
+                    Guid id,
+                    ICurrentUserService currentUser,
+                    ISender sender,
+                    CancellationToken cancellationToken) =>
                 {
+                    MobileResponseHeaders.ApplyNoStore(httpContext.Response);
+                    var contextResult = MobileCompanyContext.Validate(httpContext, currentUser);
+                    if (contextResult.IsFailure)
+                    {
+                        return contextResult.ToMobileIResult();
+                    }
+
                     var command = new AcknowledgeMobilePayslip.Command { Id = id };
-                    return (await sender.Send(command)).ToIResult();
+                    return (await sender.Send(command, cancellationToken)).ToMobileIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Payslips)
             .WithName("MobilePayslipAcknowledge")

@@ -171,12 +171,117 @@ public class ProxyReadCacheTests
     [Fact]
     public void ResolveCompanyScope_reads_company_id_header()
     {
-        var context = new DefaultHttpContext();
-        context.Request.Headers["X-Company-Id"] = "co-1";
-        context.Request.Headers["X-Company-Scope"] = "narrow";
+        var companyId = Guid.Parse("0193A5B2-7C41-7D3E-9A10-4F2B8C6D1E01");
 
-        ProxyReadCacheKeys.ResolveCompanyScope(context).Should().Be("co-1");
-        ProxyReadCacheKeys.ResolveCompanyScope(null).Should().Be(ProxyReadCacheKeys.AllCompanies);
+        static DefaultHttpContext AuthenticatedAllScope() => new()
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            [
+                new System.Security.Claims.Claim("companyScope", "all"),
+            ], "Bearer"))
+        };
+
+        var withGuid = AuthenticatedAllScope();
+        withGuid.Request.Headers["X-Company-Id"] = companyId.ToString("D").ToUpperInvariant();
+        withGuid.Request.Headers["X-Company-Scope"] = "all";
+        ProxyReadCacheKeys.ResolveCompanyScope(withGuid).Should().Be($"id:{companyId:D}");
+
+        var withAllScope = AuthenticatedAllScope();
+        withAllScope.Request.Headers["X-Company-Scope"] = "all";
+        ProxyReadCacheKeys.ResolveCompanyScope(withAllScope).Should().Be(ProxyReadCacheKeys.AllCompanies);
+
+        var withoutHeaders = AuthenticatedAllScope();
+        ProxyReadCacheKeys.ResolveCompanyScope(withoutHeaders).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
+        ProxyReadCacheKeys.ResolveCompanyScope(null).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
+        ProxyReadCacheKeys.DefaultCompanyScope.Should().NotBe(ProxyReadCacheKeys.AllCompanies);
+
+        var unauthenticated = new DefaultHttpContext();
+        unauthenticated.Request.Headers["X-Company-Id"] = companyId.ToString("D");
+        unauthenticated.Request.Headers["X-Company-Scope"] = "all";
+        ProxyReadCacheKeys.ResolveCompanyScope(unauthenticated).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
+
+        var colonInjected = AuthenticatedAllScope();
+        colonInjected.Request.Headers["X-Company-Id"] = "tenant-b:user-b:evil";
+        ProxyReadCacheKeys.ResolveCompanyScope(colonInjected).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
+
+        var scopeColonInjected = AuthenticatedAllScope();
+        scopeColonInjected.Request.Headers["X-Company-Scope"] = "all:evil";
+        ProxyReadCacheKeys.ResolveCompanyScope(scopeColonInjected).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
+
+        var foreignCompanyId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+        var authenticatedSpoof = new DefaultHttpContext
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            [
+                new System.Security.Claims.Claim("companyScope", "list"),
+                new System.Security.Claims.Claim("companyIds", companyId.ToString("D")),
+            ], "Bearer"))
+        };
+        authenticatedSpoof.Request.Headers["X-Company-Id"] = foreignCompanyId.ToString("D");
+        ProxyReadCacheKeys.ResolveCompanyScope(authenticatedSpoof).Should().Be(ProxyReadCacheKeys.DefaultCompanyScope);
+    }
+
+    [Fact]
+    public async Task GetOrCreateAsync_rejects_substring_tenant_or_user_key_collision()
+    {
+        var store = new JsonWrappingDistributedCacheService();
+        var cache = CreateCache(store, enabled: true, tenantId: "t1", userId: "u1");
+        var collidingKey = ProxyReadCacheKeys.EssMe("t1", "u10", "default");
+        var calls = 0;
+
+        await cache.GetOrCreateAsync(collidingKey, _ => { calls++; return Task.FromResult(1); });
+        await cache.GetOrCreateAsync(collidingKey, _ => { calls++; return Task.FromResult(2); });
+
+        calls.Should().Be(2);
+        (await store.ExistsAsync(collidingKey)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetOrCreateAsync_respects_shouldCache_predicate()
+    {
+        var store = new JsonWrappingDistributedCacheService();
+        var cache = CreateCache(store, enabled: true, tenantId: "t1", userId: "u1");
+        var key = ProxyReadCacheKeys.EssHome("t1", "u1", "default");
+        var calls = 0;
+
+        var degraded = await cache.GetOrCreateAsync(
+            key,
+            _ => { calls++; return Task.FromResult(new EssHomeResponse { DegradedSections = ["leaveBalance"] }); },
+            shouldCache: r => r.DegradedSections.Count == 0);
+        degraded.DegradedSections.Should().Contain("leaveBalance");
+        (await store.ExistsAsync(key)).Should().BeFalse();
+
+        var healthy1 = await cache.GetOrCreateAsync(
+            key,
+            _ => { calls++; return Task.FromResult(new EssHomeResponse()); },
+            shouldCache: r => r.DegradedSections.Count == 0);
+        var healthy2 = await cache.GetOrCreateAsync(
+            key,
+            _ => { calls++; return Task.FromResult(new EssHomeResponse { DegradedSections = ["shouldNotRun"] }); },
+            shouldCache: r => r.DegradedSections.Count == 0);
+
+        healthy1.DegradedSections.Should().BeEmpty();
+        healthy2.DegradedSections.Should().BeEmpty();
+        calls.Should().Be(2);
+        (await store.ExistsAsync(key)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RemoveAsync_evicts_own_key_and_refuses_foreign_key()
+    {
+        var store = new JsonWrappingDistributedCacheService();
+        var cacheA = CreateCache(store, enabled: true, tenantId: "t1", userId: "u1");
+        var cacheB = CreateCache(store, enabled: true, tenantId: "t2", userId: "u2");
+        var keyA = ProxyReadCacheKeys.MobileHome("t1", "u1", "default");
+
+        await cacheA.GetOrCreateAsync(keyA, _ => Task.FromResult("cached"));
+        (await store.ExistsAsync(keyA)).Should().BeTrue();
+
+        await cacheB.RemoveAsync(keyA);
+        (await store.ExistsAsync(keyA)).Should().BeTrue();
+
+        await cacheA.RemoveAsync(keyA);
+        (await store.ExistsAsync(keyA)).Should().BeFalse();
     }
 
     private static ProxyReadCache CreateCache(

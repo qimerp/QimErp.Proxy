@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace QimErp.Proxy.Mobile.WebApi.Features.Compensation;
 
 public static class GetMobileCompensation
@@ -18,8 +16,21 @@ public class GetMobileCompensationEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.Compensation,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileCompensation.Query())).ToIResult())
+                [Authorize] async (
+                    HttpContext httpContext,
+                    ICurrentUserService currentUser,
+                    ISender sender,
+                    CancellationToken cancellationToken) =>
+                {
+                    MobileResponseHeaders.ApplyNoStore(httpContext.Response);
+                    var contextResult = MobileCompanyContext.Validate(httpContext, currentUser);
+                    if (contextResult.IsFailure)
+                    {
+                        return contextResult.ToMobileIResult();
+                    }
+
+                    return (await sender.Send(new GetMobileCompensation.Query(), cancellationToken)).ToMobileIResult();
+                })
             .WithTags(MobileApiConstants.Tags.Compensation)
             .WithName("MobileCompensation")
             .WithSummary("Mobile ESS compensation summary");

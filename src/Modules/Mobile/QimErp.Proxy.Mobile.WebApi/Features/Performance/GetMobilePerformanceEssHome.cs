@@ -31,8 +31,8 @@ public class GetMobilePerformanceEssHomeEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.PerformanceEssHome,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobilePerformanceEssHome.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobilePerformanceEssHome.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Performance)
             .WithName("MobilePerformanceEssHome")
             .WithSummary("Mobile ESS performance home snapshot");

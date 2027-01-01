@@ -18,8 +18,8 @@ public class GetMobileClaimsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.PayrollClaims,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileClaims.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileClaims.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Payslips)
             .WithName("MobileMyClaims")
             .WithSummary("Mobile ESS my claims");

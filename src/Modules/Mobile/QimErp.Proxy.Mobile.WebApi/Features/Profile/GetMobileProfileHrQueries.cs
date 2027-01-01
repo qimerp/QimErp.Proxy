@@ -32,8 +32,8 @@ public class GetMobileProfileHrQueriesEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.ProfileHrQueries,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileProfileHrQueries.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileProfileHrQueries.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileProfileHrQueries")
             .WithSummary("Mobile ESS my HR queries");

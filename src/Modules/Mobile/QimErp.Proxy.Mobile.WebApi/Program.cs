@@ -1,59 +1,102 @@
-using QimErp.Proxy.Mobile.Shared.Database;
-using QimErp.Proxy.Mobile.Shared.Security;
-using QimErp.Proxy.Mobile.Shared.Services;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+using Polly;
+using QimErp.Proxy.Shared.Http;
+using QimErp.Shared.Common.ExceptionHandlers;
+using QimErp.Shared.Common.Security;
 
 var title = "QimERP Proxy Mobile API";
 var version = "v1";
 var description = "QimErp.Proxy.Mobile edge host for the Flutter ESS app. JWT-forwards to domain WebApis; no database.";
 
 var builder = WebApplication.CreateBuilder(args);
+JwtSecretGuard.Ensure(builder.Configuration, builder.Environment);
 builder.Host.AddQFaceLogging();
 builder.AddQimErpOpenTelemetryDefaults();
+builder.Services.AddAnonymousRequestTelemetry();
 
 var configuration = builder.Configuration;
 var assembly = Assembly.GetExecutingAssembly();
 
 builder.Services.AddOpenApi();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
 builder.Services.AddServiceDiscovery();
 builder.Services.ConfigureHttpClientDefaults(http =>
 {
     http.AddStandardResilienceHandler(options =>
     {
-        // Login can take 10-20s+ downstream; the default 10s attempt / 30s
-        // total-request timeouts abort it. Align with Downstream:TimeoutSeconds.
-        var timeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:TimeoutSeconds", 90));
-        options.AttemptTimeout.Timeout = timeout;
-        options.TotalRequestTimeout.Timeout = timeout;
-        // Circuit breaker sampling must be >= 2x attempt timeout to validate.
-        options.CircuitBreaker.SamplingDuration = timeout * 2;
+        var totalTimeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:TimeoutSeconds", 30));
+        var attemptTimeout = TimeSpan.FromSeconds(configuration.GetValue<int>("Downstream:AttemptTimeoutSeconds", 10));
+        if (attemptTimeout > totalTimeout)
+        {
+            attemptTimeout = totalTimeout;
+        }
+
+        options.AttemptTimeout.Timeout = attemptTimeout;
+        options.TotalRequestTimeout.Timeout = totalTimeout;
+        options.CircuitBreaker.SamplingDuration = attemptTimeout * 2;
+        var shouldRetry = options.Retry.ShouldHandle;
+        options.Retry.ShouldHandle = args =>
+        {
+            var request = args.Context.GetRequestMessage() ?? args.Outcome.Result?.RequestMessage;
+            return DownstreamRetryPolicy.IsRetryable(request)
+                ? shouldRetry(args)
+                : ValueTask.FromResult(false);
+        };
     });
     http.AddServiceDiscovery();
 });
 
 builder.Services.AddSwaggerDocumentation(assembly, title, version, description);
 builder.Services.AddProxyMobileShared(configuration);
+builder.Services.AddProxyReadCache(configuration);
 builder.Services.AddCoreServices(configuration, assembly);
-var commandStoreConnection = configuration.GetConnectionString("ProxyCommands");
-if (string.IsNullOrWhiteSpace(commandStoreConnection))
-    throw new InvalidOperationException("ConnectionStrings:ProxyCommands is required for durable mobile commands.");
-builder.Services.AddDbContextWithOutbox<ProxyCommandDbContext>(commandStoreConnection, configuration);
-builder.Services.AddIntegrityCheckRunner(configuration);
-builder.Services.AddIntegrityCheck<OutboxBackstopIntegrityCheck<ProxyCommandDbContext>>();
-builder.Services.AddSingleton<IProxyCommandPayloadProtector, ProxyCommandPayloadProtector>();
-// DATA-25: BlindIndex registered; no payload lookup-hash — N/A until content-based lookup exists.
-builder.Services.AddBlindIndex(configuration);
-builder.Services.AddScoped<IProxyCommandAcceptService, ProxyCommandAcceptService>();
 
-// IAM tokens carry no employeeId claim; resolve the current employee once per
-// request from the People module instead of trusting the token.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Ceiling(retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(new
+        {
+            isSuccess = false,
+            message = "Too many requests. Please try again later.",
+            code = "429"
+        }, cancellationToken);
+    };
+
+    var permitLimit = Math.Max(1, configuration.GetValue<int>("RateLimiting:AnonymousAuth:PermitLimit", 30));
+    var windowSeconds = Math.Max(1, configuration.GetValue<int>("RateLimiting:AnonymousAuth:WindowSeconds", 60));
+
+    options.AddPolicy(MobileApiConstants.RateLimiting.AnonymousAuthPolicy, httpContext =>
+    {
+        var remoteIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: remoteIp,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = TimeSpan.FromSeconds(windowSeconds),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+});
+
+// IAM tokens carry no employeeId claim; resolve once per request from People.
 builder.Services.AddScoped<ICurrentEmployeeResolver, CurrentEmployeeResolver>();
+builder.Services.AddScoped<QimErp.Proxy.Mobile.WebApi.Features.Approvals.MobileApprovalDecisionExecutor>();
 
-// The Proxy forwards JWTs downstream and never runs workflow, tenant-activity,
-// notification, actor, or Temporal pipelines itself. AddCoreServices registers
-// those processors anyway (they drag in Temporal + actor-system dependencies);
-// drop them so DI validation only covers what this host actually uses. No Proxy
-// feature handler references these service types.
+// Drop Temporal/workflow/actor services from AddCoreServices that this edge host never uses.
 var proxyUnusedServices = builder.Services
     .Where(d => d.ServiceType.Namespace is { } ns &&
                 (ns.StartsWith("QimErp.Shared.Common.Services.Workflow", StringComparison.Ordinal) ||
@@ -70,17 +113,15 @@ foreach (var descriptor in proxyUnusedServices)
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
 app.UseSwaggerDocumentation(title, version);
-app.UseSerilogRequestLogging();
+app.UseRouting();
+app.UseAnonymousRequestTelemetry();
+app.UseSerilogRequestLogging(AnonymousRequestTelemetry.ConfigureRequestLogging);
 app.UseAppSecurity(configuration);
+app.UseRateLimiter();
 
-// AddCoreServices + UseAppSecurity register liveness/readiness/redis checks and
-// map /health + /ready, so no extra health-check registration is needed here.
-//
-// Map only the Proxy's own Carter modules. Carter's global MapCarter() would
-// also scan shared modules (e.g. QimErp.Shared.Common.Features.EntityCodes),
-// which the Proxy — an edge host that doesn't register IEntityCodeService —
-// cannot bind. Every Proxy endpoint is an ICarterModule in this assembly.
+// Map only this assembly's Carter modules; global MapCarter() scans shared modules (e.g. EntityCodes) unbound here.
 var mobileGroup = app.MapGroup("").RequireAuthorization();
 foreach (var moduleType in assembly.GetTypes()
              .Where(t => !t.IsAbstract && !t.IsInterface && typeof(ICarterModule).IsAssignableFrom(t)))

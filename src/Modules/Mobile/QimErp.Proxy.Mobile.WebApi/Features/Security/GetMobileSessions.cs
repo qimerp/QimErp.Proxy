@@ -18,8 +18,8 @@ public class GetMobileSessionsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.SecuritySessions,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileSessions.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileSessions.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Security)
             .WithName("MobileSecuritySessions")
             .WithSummary("Mobile ESS active sessions");

@@ -31,8 +31,8 @@ public class GetMobileProfileEducationEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.ProfileEducation,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileProfileEducation.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileProfileEducation.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileProfileEducation")
             .WithSummary("Mobile ESS profile education qualifications");

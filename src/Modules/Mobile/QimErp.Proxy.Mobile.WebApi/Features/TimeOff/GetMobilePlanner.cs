@@ -21,10 +21,10 @@ public class GetMobilePlannerEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.TimeOffPlanner,
-                [Authorize] async (string? scope, ISender sender) =>
+                [Authorize] async (string? scope, ISender sender, CancellationToken cancellationToken) =>
                 {
                     var query = new GetMobilePlanner.Query { Scope = scope };
-                    return (await sender.Send(query)).ToIResult();
+                    return (await sender.Send(query, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.TimeOff)
             .WithName("MobileTimeOffPlanner")

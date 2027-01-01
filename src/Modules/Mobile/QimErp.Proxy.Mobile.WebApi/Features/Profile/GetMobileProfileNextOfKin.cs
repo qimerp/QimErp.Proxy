@@ -19,8 +19,8 @@ public class GetMobileProfileNextOfKinEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.ProfileNextOfKin,
-                [Authorize] async (ISender sender) =>
-                    (await sender.Send(new GetMobileProfileNextOfKin.Query())).ToIResult())
+                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
+                    (await sender.Send(new GetMobileProfileNextOfKin.Query(), cancellationToken)).ToIResult())
             .WithTags(MobileApiConstants.Tags.Profile)
             .WithName("MobileProfileNextOfKin")
             .WithSummary("Mobile ESS profile next of kin");

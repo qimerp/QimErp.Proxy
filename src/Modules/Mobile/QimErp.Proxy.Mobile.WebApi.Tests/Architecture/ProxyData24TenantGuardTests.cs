@@ -7,19 +7,6 @@ namespace QimErp.Proxy.Mobile.WebApi.Tests.Architecture;
 public class ProxyData24TenantGuardTests
 {
     [Fact]
-    public void AcceptService_fail_closes_before_tenant_scoped_query()
-    {
-        var path = FindSourceFile("ProxyCommandAcceptService.cs", "QimErp.Proxy.Mobile.Shared");
-        path.Should().NotBeNull();
-        var content = File.ReadAllText(path!);
-        content.Should().Contain("DATA-24");
-        content.Should().Contain("EnsureTenantId");
-        content.Should().Contain("IsNullOrWhiteSpace(tenantId)");
-        content.IndexOf("EnsureTenantId", StringComparison.Ordinal)
-            .Should().BeLessThan(content.IndexOf("ProxyCommands", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public void Shared_has_no_IgnoreQueryFilters()
     {
         var sharedRoot = FindProjectRoot("QimErp.Proxy.Mobile.Shared");

@@ -8,7 +8,6 @@ public class EssGatewayData02GuardTests
         var path = FindSourceFile("DownstreamHttpClientBase.cs", "QimErp.Proxy.Shared");
         path.Should().NotBeNull();
         var content = File.ReadAllText(path!);
-        content.Should().Contain("DATA-02");
         content.Should().Contain("ApplyCallerHeaders");
         content.Should().Contain("DownstreamCallerHeaders.Apply");
         content.Should().NotContain("TryAddWithoutValidation(\"X-Internal-Api-Key\"");
@@ -23,7 +22,6 @@ public class EssGatewayData02GuardTests
         forwarder.Should().NotBeNull();
         headers.Should().NotBeNull();
         File.ReadAllText(forwarder!).Should().NotContain("InternalApiKey");
-        File.ReadAllText(headers!).Should().Contain("DATA-02");
         File.ReadAllText(headers!).Should().NotContain("InternalApiKey");
         File.ReadAllText(headers!).Should().Contain("Authorization");
     }

@@ -21,14 +21,14 @@ public class GetMobileAuditLogEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.AuditLog,
-                [Authorize] async (ISender sender, int pageNumber = 1, int pageSize = 20) =>
+                [Authorize] async (ISender sender, CancellationToken cancellationToken, int pageNumber = 1, int pageSize = 20) =>
                 {
                     var query = new GetMobileAuditLog.Query
                     {
                         PageNumber = pageNumber,
                         PageSize = pageSize
                     };
-                    return (await sender.Send(query)).ToIResult();
+                    return (await sender.Send(query, cancellationToken)).ToIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Audit)
             .WithName("MobileAuditLog")
