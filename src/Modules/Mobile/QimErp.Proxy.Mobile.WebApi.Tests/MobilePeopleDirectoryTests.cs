@@ -61,6 +61,28 @@ public class MobilePeopleDirectoryTests
         doc.RootElement.GetProperty("pageSize").GetInt32().Should().Be(expectedPageSize);
     }
 
+    [Theory]
+    [InlineData("""{}""")]
+    [InlineData("""[]""")]
+    [InlineData("""{"workDetailsOnly":false}""")]
+    [InlineData("""{"WorkDetailsOnly":false}""")]
+    public async Task Directory_always_asks_for_work_details_only(string body)
+    {
+        object? captured = null;
+        var people = new Mock<IPeopleDownstreamClient>();
+        people.Setup(x => x.GetDirectoryAsync(It.IsAny<object>(), It.IsAny<CancellationToken>()))
+            .Callback<object, CancellationToken>((b, _) => captured = b)
+            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{"items":[],"totalCount":0}""").RootElement));
+
+        await new GetMobilePeopleDirectory.Handler(people.Object).Handle(
+            new GetMobilePeopleDirectory.Command { Body = JsonDocument.Parse(body).RootElement }, CancellationToken.None);
+
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(captured));
+        doc.RootElement.EnumerateObject()
+            .Where(x => x.Name.Equals("workDetailsOnly", StringComparison.OrdinalIgnoreCase))
+            .Should().ContainSingle().Which.Value.GetBoolean().Should().BeTrue();
+    }
+
     [Fact]
     public async Task Directory_empty_body_does_not_throw_json_exception()
     {

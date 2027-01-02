@@ -38,7 +38,8 @@ public static class GetMobilePeopleDirectory
                 ["pageNumber"] = 1,
                 ["pageSize"] = DefaultPageSize,
                 ["searchTerm"] = null,
-                ["filter"] = "all-employees"
+                ["filter"] = "all-employees",
+                ["workDetailsOnly"] = true
             };
         }
 
@@ -53,6 +54,7 @@ public static class GetMobilePeopleDirectory
 
         SetCaseInsensitive(obj, "pageNumber", pageNumber);
         SetCaseInsensitive(obj, "pageSize", pageSize);
+        SetCaseInsensitive(obj, "workDetailsOnly", true);
 
         if (!HasCaseInsensitive(obj, "filter"))
         {
@@ -85,7 +87,7 @@ public static class GetMobilePeopleDirectory
         return false;
     }
 
-    private static void SetCaseInsensitive(JsonObject obj, string canonicalName, int value)
+    private static void SetCaseInsensitive(JsonObject obj, string canonicalName, JsonNode value)
     {
         var existingKeys = obj
             .Select(kvp => kvp.Key)
