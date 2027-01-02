@@ -9,8 +9,13 @@ public interface IPerformanceDownstreamClient
     Task<Result<JsonElement>> GetTeamReviewsAsync(Guid reviewerEmployeeId, object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetReviewAsync(Guid reviewId, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetReviewSummaryAsync(Guid reviewId, CancellationToken cancellationToken = default);
+    Task<Result<JsonElement>> GetGoalCategoriesAsync(int page, CancellationToken ct);
+    Task<Result<JsonElement>> CreatePersonalGoalAsync(object body, CancellationToken ct);
+    Task<Result<JsonElement>> UpdatePersonalProgressAsync(Guid id, object body, CancellationToken ct);
     Task<Result<JsonElement>> GetGoalsAsync(Guid employeeId, CancellationToken cancellationToken = default);
+    Task<Result<JsonElement>> GetTeamPlansAsync(object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetAppraisalPlanAsync(Guid planId, CancellationToken cancellationToken = default);
+    Task<Result<JsonElement>> GetCheckInsPageAsync(Guid employeeId, int pageNumber, int pageSize, CancellationToken ct);
     Task<Result<JsonElement>> GetCheckInAsync(Guid checkInId, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> CreateCheckInAsync(object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetFeedback360Async(Guid feedbackId, CancellationToken cancellationToken = default);
@@ -89,11 +94,28 @@ public sealed class PerformanceDownstreamClient(
     public Task<Result<JsonElement>> GetReviewSummaryAsync(Guid reviewId, CancellationToken cancellationToken = default)
         => GetRawAsync(string.Format(MobileApiConstants.Downstream.PerformanceReviewSummary, reviewId), cancellationToken);
 
+    public Task<Result<JsonElement>> GetGoalCategoriesAsync(int page, CancellationToken ct)
+        => PostRawAsync("api/hr/performance/lookups/goal-categories/page",
+            new { pageNumber = page, pageSize = 100, isActive = true }, ct);
+
+    public Task<Result<JsonElement>> CreatePersonalGoalAsync(object body, CancellationToken ct)
+        => PostRawAsync("api/hr/performance/goals", body, ct);
+
+    public Task<Result<JsonElement>> UpdatePersonalProgressAsync(Guid id, object body, CancellationToken ct)
+        => PutRawAsync($"api/hr/performance/goals/{id:D}/progress", body, ct);
+
     public Task<Result<JsonElement>> GetGoalsAsync(Guid employeeId, CancellationToken cancellationToken = default)
         => GetRawAsync(string.Format(MobileApiConstants.Downstream.PerformanceGoalsForEmployee, employeeId), cancellationToken);
 
+    public Task<Result<JsonElement>> GetTeamPlansAsync(object body, CancellationToken cancellationToken = default)
+        => PostRawAsync("api/hr/performance/appraisal-plans/page", body, cancellationToken);
+
     public Task<Result<JsonElement>> GetAppraisalPlanAsync(Guid planId, CancellationToken cancellationToken = default)
         => GetRawAsync(string.Format(MobileApiConstants.Downstream.PerformanceAppraisalPlan, planId), cancellationToken);
+
+    public Task<Result<JsonElement>> GetCheckInsPageAsync(Guid employeeId, int pageNumber, int pageSize, CancellationToken ct)
+        => PostRawAsync(MobileApiConstants.Downstream.PerformanceCheckIns + "/page",
+            new { employeeId, pageNumber, pageSize }, ct);
 
     public Task<Result<JsonElement>> GetCheckInAsync(Guid checkInId, CancellationToken cancellationToken = default)
         => GetRawAsync(string.Format(MobileApiConstants.Downstream.PerformanceCheckIn, checkInId), cancellationToken);

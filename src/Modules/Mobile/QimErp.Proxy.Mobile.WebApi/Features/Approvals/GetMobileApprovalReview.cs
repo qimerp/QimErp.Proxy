@@ -10,27 +10,33 @@ public static class GetMobileApprovalReview
         IHttpContextAccessor httpContextAccessor)
         : IRequestHandler<Query, Result<JsonElement>>
     {
-        public Task<Result<JsonElement>> Handle(Query request, CancellationToken cancellationToken)
+        public async Task<Result<JsonElement>> Handle(Query request, CancellationToken cancellationToken)
         {
             var contextResult = MobileCompanyContext.Validate(httpContextAccessor.HttpContext, currentUser);
             if (contextResult.IsFailure)
             {
-                return Task.FromResult(Result.WithFailure<JsonElement>(
-                    contextResult.Error!, contextResult.Message, contextResult.Code));
+                return Result.WithFailure<JsonElement>(
+                    contextResult.Error!, contextResult.Message, contextResult.Code);
             }
 
             if (string.IsNullOrWhiteSpace(request.ApprovalRequestId)
                 || !Guid.TryParse(request.ApprovalRequestId.Trim(), out var approvalRequestId)
                 || approvalRequestId == Guid.Empty)
             {
-                return Task.FromResult(Result.WithFailure<JsonElement>(
+                return Result.WithFailure<JsonElement>(
                     new Error(
                         "Approval.InvalidApprovalRequestId",
                         "approvalRequestId must be a valid canonical GUID, not a Temporal workflow string."),
-                    code: "400"));
+                    code: "400");
             }
 
-            return workflowClient.GetReviewAsync(approvalRequestId, cancellationToken);
+            var result = await workflowClient.GetReviewAsync(approvalRequestId, cancellationToken);
+            if (result.IsFailure || result.Data.ValueKind != JsonValueKind.Object) return result;
+            var projection = result.Data.Deserialize<Dictionary<string, JsonElement>>()!;
+            projection["supportsReassignmentLookup"] = JsonSerializer.SerializeToElement(
+                MobileReassignment.SupportsLookup(result.Data, approvalRequestId, httpContextAccessor.HttpContext,
+                    currentUser, contextResult.Data!));
+            return Result.WithSuccess(JsonSerializer.SerializeToElement(projection));
         }
     }
 }

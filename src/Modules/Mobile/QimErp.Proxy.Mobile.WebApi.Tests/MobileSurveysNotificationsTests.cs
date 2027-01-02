@@ -17,6 +17,35 @@ namespace QimErp.Proxy.Mobile.WebApi.Tests;
 
 public class MobileSurveysNotificationsTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Survey_definition_requires_employee_availability_and_omits_audience_and_results(bool eligible)
+    {
+        var id = Guid.NewGuid();
+        var client = new Mock<ISurveysDownstreamClient>();
+        client.Setup(c => c.GetAvailablePageAsync(It.IsAny<object>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.WithSuccess(JsonSerializer.SerializeToElement(new
+            {
+                items = new[] { new { surveyId = eligible ? id : Guid.NewGuid() } }, totalCount = 1
+            })));
+        client.Setup(c => c.GetDefinitionAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.WithSuccess(JsonSerializer.SerializeToElement(new
+            {
+                id, status = "Active", isAnonymous = true, targetEmployees = new[] { "private" },
+                questions = new[] { new { questionText = "Question", hasAnswers = true } }
+            })));
+        var result = await new GetMobileSurveyDefinition.Handler(client.Object)
+            .Handle(new GetMobileSurveyDefinition.Query { SurveyId = id }, CancellationToken.None);
+        result.IsSuccess.Should().Be(eligible);
+        client.Verify(c => c.GetDefinitionAsync(id, It.IsAny<CancellationToken>()), eligible ? Times.Once() : Times.Never());
+        if (eligible)
+        {
+            result.Data.GetProperty("questions")[0].GetProperty("questionText").GetString().Should().Be("Question");
+            result.Data.GetRawText().Should().NotContain("private").And.NotContain("hasAnswers");
+        }
+    }
+
     [Fact]
     public async Task Surveys_forwards_body_to_surveys_service_and_caches_30s()
     {

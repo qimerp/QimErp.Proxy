@@ -2,6 +2,7 @@ namespace QimErp.Proxy.Mobile.Shared.Clients;
 
 public interface IWorkflowDownstreamClient
 {
+    Task<Result<JsonElement>> GetMyDelegationsAsync(CancellationToken ct);
     Task<Result<JsonElement>> GetPendingAsync(int page, int pageSize, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetPendingAsync(string queryString, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetPendingSummaryAsync(string? module, string? entityType, CancellationToken cancellationToken = default);
@@ -24,6 +25,36 @@ public sealed class WorkflowDownstreamClient(
     : DownstreamHttpClientBase(httpClientFactory, httpContextAccessor, logger), IWorkflowDownstreamClient
 {
     protected override string ClientName => DownstreamClientNames.Workflow;
+
+    public async Task<Result<JsonElement>> GetMyDelegationsAsync(CancellationToken ct)
+    {
+        // Platform returns {data:[...]} without isSuccess. Keep the shared capped JWT-forwarding
+        // transport and handle this one envelope locally, without relaxing the standard parser.
+        var response = await GetFileAsync("api/workflow/delegations", ct);
+        if (response.IsFailure)
+            return Failed(response.Code);
+        if (response.Data is not { Content: var bytes } || bytes.LongLength > MaxJsonResponseBytes)
+            return Failed("502");
+        try
+        {
+            using var document = JsonDocument.Parse(bytes);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                (root.TryGetProperty("isFailure", out var failure) && failure.ValueKind != JsonValueKind.False) ||
+                (root.TryGetProperty("isSuccess", out var success) && success.ValueKind != JsonValueKind.True) ||
+                (root.TryGetProperty("error", out var error) && error.ValueKind != JsonValueKind.Null) ||
+                !root.TryGetProperty("data", out var rows) || rows.ValueKind != JsonValueKind.Array)
+                return Failed("502");
+            return Result.WithSuccess(rows.Clone());
+        }
+        catch (JsonException)
+        {
+            return Failed("502");
+        }
+
+        static Result<JsonElement> Failed(string? code) => Result.WithFailure<JsonElement>(
+            new Error("Delegations.Unavailable", "Unable to read delegations."), code: code ?? "502");
+    }
 
     public Task<Result<JsonElement>> GetPendingAsync(int page, int pageSize, CancellationToken cancellationToken = default)
         => GetPendingAsync($"?page={page}&pageSize={pageSize}", cancellationToken);

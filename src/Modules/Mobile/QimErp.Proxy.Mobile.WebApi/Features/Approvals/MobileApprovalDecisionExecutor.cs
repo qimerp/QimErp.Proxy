@@ -1,3 +1,4 @@
+using QimErp.Proxy.Mobile.WebApi.Features.Home;
 namespace QimErp.Proxy.Mobile.WebApi.Features.Approvals;
 
 public sealed class MobileApprovalDecisionExecutor(
@@ -131,7 +132,7 @@ public sealed class MobileApprovalDecisionExecutor(
         try
         {
             var key = ProxyReadCacheKeys.MobileHome(context.TenantId, context.UserId, context.CacheCompanyScope);
-            await readCache.RemoveAsync(key, cancellationToken);
+            await GetMobileHome.InvalidateAsync(readCache, key, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

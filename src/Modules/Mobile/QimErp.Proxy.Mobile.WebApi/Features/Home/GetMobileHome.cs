@@ -6,7 +6,15 @@ public static class GetMobileHome
 {
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(30);
 
-    public class Query : IRequest<Result<MobileHomeResponse>> { }
+    public sealed class Query : IRequest<Result<MobileHomeResponse>>
+    {
+        public bool SummaryOnly { get; init; }
+    }
+
+    internal static string SummaryKey(string key) => "summary:" + key;
+
+    internal static Task InvalidateAsync(IProxyReadCache cache, string key, CancellationToken ct)
+        => Task.WhenAll(cache.RemoveAsync(key, ct), cache.RemoveAsync(SummaryKey(key), ct));
 
     public class Handler(
         IPerformanceDownstreamClient performanceClient,
@@ -28,8 +36,8 @@ public static class GetMobileHome
                 companyScope);
 
             var response = await readCache.GetOrCreateAsync(
-                cacheKey,
-                ComposeAsync,
+                request.SummaryOnly ? SummaryKey(cacheKey) : cacheKey,
+                ct => ComposeAsync(request.SummaryOnly, ct),
                 CacheTtl,
                 cancellationToken,
                 shouldCache: static r => r.DegradedSections.Count == 0);
@@ -38,9 +46,11 @@ public static class GetMobileHome
 
         private static readonly TimeSpan SectionTimeout = TimeSpan.FromSeconds(8);
 
-        private async Task<MobileHomeResponse> ComposeAsync(CancellationToken cancellationToken)
+        private async Task<MobileHomeResponse> ComposeAsync(bool summaryOnly, CancellationToken cancellationToken)
         {
-            var essHomeTask = ResolveEssHomeAsync(cancellationToken);
+            var essHomeTask = summaryOnly
+                ? Task.FromResult<(string Section, JsonElement? Data, bool Failed)>(("essHome", null, false))
+                : ResolveEssHomeAsync(cancellationToken);
             var leaveTask = TrySectionAsync(
                 ct => leaveClient.GetBalanceAsync(ct), "leaveBalance", cancellationToken);
             var workflowTask = TrySectionAsync(
@@ -144,8 +154,17 @@ public class GetMobileHomeEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.Home,
-                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
-                    (await sender.Send(new GetMobileHome.Query(), cancellationToken)).ToIResult())
+                [Authorize] async (bool? summaryOnly, HttpContext context, ICurrentUserService user,
+                    ISender sender, CancellationToken cancellationToken) =>
+                {
+                    MobileResponseHeaders.ApplyNoStore(context.Response);
+                    var scope = MobileCompanyContext.Validate(context, user);
+                    if (scope.IsFailure) return scope.ToMobileIResult();
+                    if (scope.Data?.IsAuthenticated != true || string.IsNullOrWhiteSpace(user.GetUserId()))
+                        return Results.Forbid();
+                    return (await sender.Send(new GetMobileHome.Query { SummaryOnly = summaryOnly == true },
+                        cancellationToken)).ToMobileIResult();
+                })
             .WithTags(MobileApiConstants.Tags.Home)
             .WithName("MobileHome")
             .WithSummary("Mobile ESS home composition");

@@ -62,8 +62,11 @@ public static class MobileApiConstants
         public const string TimeOffHolidays = $"{Base}/timeoff/holidays";
         public const string TimeOffTravelMy = $"{Base}/timeoff/travel/my";
         public const string TimeOffTravelRequest = $"{Base}/timeoff/travel/request";
+        public const string Loans = $"{Base}/loans";
+        public const string Advances = $"{Base}/advances";
         public const string LoansRequest = $"{Base}/loans/request";
         public const string AdvancesRequest = $"{Base}/advances/request";
+        public const string ApprovalDelegations = $"{Base}/approvals/delegations";
         public const string ApprovalsPending = $"{Base}/approvals/pending";
         public const string ApprovalsSummary = $"{Base}/approvals/summary";
         public const string ApprovalsReview = $"{Base}/approvals/review/{{approvalRequestId}}";
@@ -92,6 +95,7 @@ public static class MobileApiConstants
         public const string PerformanceDevelopmentPlan = $"{Base}/performance/development-plans/{{id}}";
         public const string PeopleDirectory = $"{Base}/people";
         public const string PeopleFilters = $"{Base}/people/filters";
+        public const string PayrollTrips = $"{Base}/payroll/travel-authorizations";
         public const string PayrollClaims = $"{Base}/payroll/claims";
         public const string PayrollClaimsRequest = $"{Base}/payroll/claims/request";
         public const string ProfileEducation = $"{Base}/profile/education";
@@ -124,6 +128,8 @@ public static class MobileApiConstants
         public const string NotificationMarkRead = $"{Base}/notifications/{{id:guid}}/read";
         public const string NotificationsReadAll = $"{Base}/notifications/read-all";
         public const string NotificationsLiveTicket = $"{Base}/notifications/live/ticket";
+        public const string WeekCelebrations = $"{Base}/celebrations";
+        public const string WhosOutToday = $"{Base}/timeoff/whos-out";
         public const string Feed = $"{Base}/feed";
         public const string FeedRead = $"{Base}/feed/{{newsId}}/read";
         public const string FeedReactions = $"{Base}/feed/{{newsId}}/reactions/toggle";
@@ -160,8 +166,10 @@ public static class MobileApiConstants
         public const string NotificationsInboxMarkRead = "api/notifications/inbox/{0}/read";
         public const string NotificationsInboxReadAll = "api/notifications/inbox/read-all";
         public const string NotificationsLiveTicket = "api/notifications/live/ticket";
+        public const string WeekCelebrations = "api/hr/dashboard/celebrations?currentWeek=true";
+        public const string WhosOutToday = "api/hr/dashboard/who-is-out/page?scope=team&period=today&category=all";
         public const string PeopleCurrentEmployee = "api/hr/employees/me";
-        public const string PeopleNewsMy = "api/hr/news/my";
+        public const string PeopleFeedPage = "api/hr/feed/page";
         public const string PeopleNewsRead = "api/hr/news/{0}/read";
         public const string PeopleNewsReactionToggle = "api/hr/news/{0}/reactions/toggle";
         public const string PeopleNewsComments = "api/hr/news/{0}/comments";
@@ -216,6 +224,9 @@ public static class MobileApiConstants
         public const string PayrollPayslip = "api/payroll/payslips/{0}";
         public const string PayrollPayslipAcknowledge = "api/payroll/payslips/{0}/acknowledge";
         public const string PayrollPayslipDownload = "api/payroll/payslips/{0}/download";
+        public const string PayrollMyLoans = "api/payroll/dashboard/my-loans";
+        public const string PayrollMyAdvances = "api/payroll/dashboard/my-advances";
+        public const string PayrollApprovedTrips = "api/payroll/dashboard/my-travel-authorizations?status=Approved";
         public const string PayrollMyClaims = "api/payroll/dashboard/my-claims";
         public const string PayrollMyClaimsRequest = "api/payroll/dashboard/my-claims/request";
         public const string PayrollMyLoanRequest = "api/payroll/dashboard/my-loans/request";

@@ -5,7 +5,10 @@ namespace QimErp.Proxy.Mobile.Shared.Clients;
 
 public interface IPeopleDownstreamClient
 {
+    Task<Result<JsonElement>> GetDirectReportsAsync(CancellationToken ct);
+    Task<Result<List<MobileCelebration>>> GetWeekCelebrationsAsync(string? afterId, CancellationToken cancellationToken);
     Task<Result<JsonElement>> GetFeedAsync(CancellationToken cancellationToken = default);
+    Task<Result<JsonElement>> GetMyPublicCvAsync(CancellationToken cancellationToken);
     Task<Result<JsonElement>> GetCurrentEmployeeAsync(CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetEmployeeAsync(Guid employeeId, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> UpdatePersonalInfoAsync(Guid employeeId, object body, CancellationToken cancellationToken = default);
@@ -17,10 +20,12 @@ public interface IPeopleDownstreamClient
     Task<Result<JsonElement>> GetMyEssLearningChangeRequestsAsync(CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> CancelEssLearningChangeRequestAsync(Guid id, object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> UpdateProfilePictureAsync(Guid employeeId, Stream fileStream, string fileName, string contentType, CancellationToken cancellationToken = default);
+    Task<Result<JsonElement>> RecognitionPeopleAsync(Guid[] employeeIds, CancellationToken ct);
     Task<Result<JsonElement>> GetDirectoryAsync(object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetFiltersAsync(CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetQualificationsAsync(Guid employeeId, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetDocumentsAsync(Guid employeeId, CancellationToken cancellationToken = default);
+    Task<Result<JsonElement>> GetDocumentsPageAsync(Guid employeeId, int pageNumber, CancellationToken cancellationToken);
     Task<Result<JsonElement>> MarkNewsReadAsync(Guid newsId, object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> ToggleNewsReactionAsync(Guid newsId, object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetNewsCommentsAsync(Guid newsId, CancellationToken cancellationToken = default);
@@ -44,8 +49,22 @@ public sealed class PeopleDownstreamClient(
 {
     protected override string ClientName => DownstreamClientNames.People;
 
+    public Task<Result<JsonElement>> GetDirectReportsAsync(CancellationToken ct)
+        => GetRawAsync("api/hr/dashboard/my-team", ct);
+
+    public Task<Result<List<MobileCelebration>>> GetWeekCelebrationsAsync(string? afterId, CancellationToken cancellationToken)
+    {
+        var url = MobileApiConstants.Downstream.WeekCelebrations;
+        if (!string.IsNullOrEmpty(afterId))
+            url += $"&afterId={Uri.EscapeDataString(afterId)}";
+        return GetAsync<List<MobileCelebration>>(url, cancellationToken);
+    }
+
     public Task<Result<JsonElement>> GetFeedAsync(CancellationToken cancellationToken = default)
-        => GetRawAsync(MobileApiConstants.Downstream.PeopleNewsMy, cancellationToken);
+        => PostRawAsync(MobileApiConstants.Downstream.PeopleFeedPage, new { pageSize = 100 }, cancellationToken);
+
+    public Task<Result<JsonElement>> GetMyPublicCvAsync(CancellationToken cancellationToken)
+        => GetRawAsync("api/hr/public-profiles/me", cancellationToken);
 
     public Task<Result<JsonElement>> GetCurrentEmployeeAsync(CancellationToken cancellationToken = default)
         => GetRawAsync(MobileApiConstants.Downstream.PeopleCurrentEmployee, cancellationToken);
@@ -92,6 +111,9 @@ public sealed class PeopleDownstreamClient(
             contentType,
             cancellationToken);
 
+    public Task<Result<JsonElement>> RecognitionPeopleAsync(Guid[] employeeIds, CancellationToken ct)
+        => PostRawAsync("api/hr/employees/people-lookup", new { employeeIds }, ct);
+
     public Task<Result<JsonElement>> GetDirectoryAsync(object body, CancellationToken cancellationToken = default)
         => PostRawAsync(MobileApiConstants.Downstream.PeopleDirectory, body, cancellationToken);
 
@@ -102,7 +124,11 @@ public sealed class PeopleDownstreamClient(
         => GetRawAsync(string.Format(MobileApiConstants.Downstream.PeopleQualifications, employeeId), cancellationToken);
 
     public Task<Result<JsonElement>> GetDocumentsAsync(Guid employeeId, CancellationToken cancellationToken = default)
-        => GetRawAsync(string.Format(MobileApiConstants.Downstream.PeopleDocuments, employeeId), cancellationToken);
+        => GetDocumentsPageAsync(employeeId, 1, cancellationToken);
+
+    public Task<Result<JsonElement>> GetDocumentsPageAsync(Guid employeeId, int pageNumber, CancellationToken cancellationToken)
+        => PostRawAsync(string.Format(MobileApiConstants.Downstream.PeopleDocuments, employeeId) + "/page",
+            new { pageNumber, pageSize = 100 }, cancellationToken);
 
     public Task<Result<JsonElement>> MarkNewsReadAsync(Guid newsId, object body, CancellationToken cancellationToken = default)
         => PostRawAsync(string.Format(MobileApiConstants.Downstream.PeopleNewsRead, newsId), body, cancellationToken);

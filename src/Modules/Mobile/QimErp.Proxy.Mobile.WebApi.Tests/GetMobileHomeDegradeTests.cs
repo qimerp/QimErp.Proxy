@@ -128,6 +128,14 @@ public class GetMobileHomeDegradeTests
         second.IsSuccess.Should().BeTrue();
         cache.LastTtl.Should().Be(TimeSpan.FromSeconds(30));
         leave.Verify(x => x.GetBalanceAsync(It.IsAny<CancellationToken>()), Times.Once);
+
+        var summary = await handler.Handle(new GetMobileHome.Query { SummaryOnly = true }, CancellationToken.None);
+        summary.IsSuccess.Should().BeTrue();
+        summary.Data.EssHome.Should().BeNull();
+        summary.Data.LeaveBalance.Should().NotBeNull();
+        summary.Data.DegradedSections.Should().BeEmpty();
+        currentEmployee.Verify(x => x.ResolveAsync(It.IsAny<CancellationToken>()), Times.Once);
+        leave.Verify(x => x.GetBalanceAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]
@@ -174,6 +182,32 @@ public class GetMobileHomeDegradeTests
     }
 
     [Fact]
+    public async Task Mobile_feed_preserves_rich_items_without_exposing_the_page_context()
+    {
+        var people = new Mock<IPeopleDownstreamClient>();
+        var user = new Mock<ICurrentUserService>();
+        user.Setup(x => x.GetTenantId()).Returns("tenant-a");
+        user.Setup(x => x.GetUserId()).Returns("user-a");
+        var page = JsonDocument.Parse("""
+            {"viewerEmployeeId":"415fa2bf-6b1d-4ebc-9ecd-caa6e9087d8f","items":[
+              {"kind":"Announcement","allowContributions":true,"contributionTotals":[{"currency":"GHS","amount":15}]},
+              {"kind":"Poll","poll":{"options":[{"label":"Morning"}]}},
+              {"kind":"Survey","survey":{"title":"Workplace"},"surveyId":"survey-id"},
+              {"kind":"Birthday","celebrant":{"name":"Lee"},"celebrationDate":"2026-12-31"},
+              {"kind":"Question","isAnonymous":true,"authorName":"","author":null}
+            ],"nextCursor":"hidden"}
+            """).RootElement.Clone();
+        people.Setup(x => x.GetFeedAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Result.WithSuccess(page));
+        var handler = new GetMobileFeed.Handler(people.Object, new TestProxyReadCache(), user.Object,
+            new HttpContextAccessor { HttpContext = new DefaultHttpContext() });
+
+        var result = await handler.Handle(new GetMobileFeed.Query(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Data.GetRawText().Should().Be(page.GetProperty("items").GetRawText());
+    }
+
+    [Fact]
     public async Task Mobile_feed_caches_success_for_30s_and_does_not_cache_failure()
     {
         var people = new Mock<IPeopleDownstreamClient>();
@@ -187,17 +221,22 @@ public class GetMobileHomeDegradeTests
 
         people.SetupSequence(x => x.GetFeedAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.WithFailure<JsonElement>(new Error("down", "unavailable"), code: "503"))
-            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{"items":[{"id":"n1"}]}""").RootElement.Clone()));
+            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{"viewerEmployeeId":null,"items":[{"id":"restricted"}]}""").RootElement.Clone()))
+            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{"viewerEmployeeId":"415fa2bf-6b1d-4ebc-9ecd-caa6e9087d8f","items":[{"id":"n1","feedKind":"Kudos"}],"nextCursor":"private"}""").RootElement.Clone()));
 
         var failed = await handler.Handle(new GetMobileFeed.Query(), CancellationToken.None);
+        var adminOnly = await handler.Handle(new GetMobileFeed.Query(), CancellationToken.None);
+        adminOnly.IsFailure.Should().BeTrue();
         var firstSuccess = await handler.Handle(new GetMobileFeed.Query(), CancellationToken.None);
         var cachedSuccess = await handler.Handle(new GetMobileFeed.Query(), CancellationToken.None);
 
         failed.IsFailure.Should().BeTrue();
         firstSuccess.IsSuccess.Should().BeTrue();
         cachedSuccess.IsSuccess.Should().BeTrue();
+        firstSuccess.Data.ValueKind.Should().Be(JsonValueKind.Array);
+        cachedSuccess.Data[0].GetProperty("feedKind").GetString().Should().Be("Kudos");
         cache.LastTtl.Should().Be(TimeSpan.FromSeconds(30));
-        people.Verify(x => x.GetFeedAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+        people.Verify(x => x.GetFeedAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
     }
 }
 

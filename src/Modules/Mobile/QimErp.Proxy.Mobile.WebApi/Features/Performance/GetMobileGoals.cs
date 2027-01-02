@@ -31,8 +31,15 @@ public class GetMobileGoalsEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapGet(MobileApiConstants.Url.PerformanceGoals,
-                [Authorize] async (ISender sender, CancellationToken cancellationToken) =>
-                    (await sender.Send(new GetMobileGoals.Query(), cancellationToken)).ToIResult())
+                [Authorize] async (HttpContext context, ICurrentUserService user, ISender sender, CancellationToken cancellationToken) =>
+                {
+                    MobileResponseHeaders.ApplyNoStore(context.Response);
+                    var scope = MobileCompanyContext.Validate(context, user);
+                    if (scope.IsFailure)
+                        return scope.ToMobileIResult();
+
+                    return (await sender.Send(new GetMobileGoals.Query(), cancellationToken)).ToMobileIResult();
+                })
             .WithTags(MobileApiConstants.Tags.Performance)
             .WithName("MobilePerformanceGoals")
             .WithSummary("Mobile ESS my performance goals");

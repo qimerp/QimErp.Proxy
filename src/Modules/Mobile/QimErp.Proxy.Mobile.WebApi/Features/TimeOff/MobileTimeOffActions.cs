@@ -1,3 +1,4 @@
+using QimErp.Proxy.Mobile.WebApi.Features.Home;
 using QimErp.Proxy.Mobile.WebApi.Features.Notifications;
 
 namespace QimErp.Proxy.Mobile.WebApi.Features.TimeOff;
@@ -103,7 +104,7 @@ internal static class MobileTimeOffCacheInvalidation
             currentUser.GetTenantId(),
             currentUser.GetUserId(),
             companyScope);
-        return readCache.RemoveAsync(key, cancellationToken);
+        return GetMobileHome.InvalidateAsync(readCache, key, cancellationToken);
     }
 }
 

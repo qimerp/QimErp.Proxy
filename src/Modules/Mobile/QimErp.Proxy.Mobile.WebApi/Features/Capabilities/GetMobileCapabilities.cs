@@ -6,7 +6,7 @@ public static class GetMobileCapabilities
 
     public sealed class Handler(
         ICurrentUserService currentUser,
-        IHttpContextAccessor httpContextAccessor)
+        IHttpContextAccessor httpContextAccessor, SpeakUp.AnonymousSpeakUpTransport anonymous)
         : IRequestHandler<Query, Result<MobileCapabilitiesResponse>>
     {
         public Task<Result<MobileCapabilitiesResponse>> Handle(Query request, CancellationToken cancellationToken)
@@ -18,7 +18,12 @@ public static class GetMobileCapabilities
                     contextResult.Error!, contextResult.Message, contextResult.Code));
             }
 
-            return Task.FromResult(Result.WithSuccess(MobileCapabilityCatalog.Build(contextResult.Data!)));
+            var canBrowse = Benefits.MobileBenefitEnrollment.BrowseFailure(
+                httpContextAccessor.HttpContext, currentUser, contextResult.Data!, out _) is null;
+            var canEnroll = Benefits.MobileBenefitEnrollment.EntryFailure(
+                httpContextAccessor.HttpContext, currentUser, contextResult.Data!, out _, out _) is null;
+            return Task.FromResult(Result.WithSuccess(
+                MobileCapabilityCatalog.Build(contextResult.Data!, anonymous.Available, canEnroll, canBrowse)));
         }
     }
 }

@@ -8,6 +8,9 @@ public class DownstreamOptions
     public string People { get; set; } = string.Empty;
     public string Leave { get; set; } = string.Empty;
     public string Payroll { get; set; } = string.Empty;
+    public string Learning { get; set; } = string.Empty;
+    public string Operations { get; set; } = string.Empty;
+    public string Finance { get; set; } = string.Empty;
     public string Performance { get; set; } = string.Empty;
     public string Workflow { get; set; } = string.Empty;
     public string Benefit { get; set; } = string.Empty;

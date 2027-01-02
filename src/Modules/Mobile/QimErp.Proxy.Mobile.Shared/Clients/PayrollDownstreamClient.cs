@@ -1,3 +1,5 @@
+using QimErp.Proxy.Mobile.Shared.Contracts;
+
 namespace QimErp.Proxy.Mobile.Shared.Clients;
 
 public interface IPayrollDownstreamClient
@@ -7,6 +9,9 @@ public interface IPayrollDownstreamClient
     Task<Result<JsonElement>> GetPayslipAsync(Guid payslipId, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> AcknowledgePayslipAsync(Guid payslipId, CancellationToken cancellationToken = default);
     Task<Result<DownstreamFile>> DownloadPayslipPdfAsync(Guid payslipId, CancellationToken cancellationToken = default);
+    Task<Result<List<MobileLoan>>> GetMyLoansAsync(CancellationToken cancellationToken);
+    Task<Result<List<MobileAdvance>>> GetMyAdvancesAsync(CancellationToken cancellationToken);
+    Task<Result<List<MobileTravelAuthorization>>> GetApprovedTripsAsync(CancellationToken cancellationToken);
     Task<Result<JsonElement>> GetMyClaimsAsync(CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> RequestMyClaimAsync(object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> RequestMyLoanAsync(object body, CancellationToken cancellationToken = default);
@@ -35,6 +40,15 @@ public sealed class PayrollDownstreamClient(
 
     public Task<Result<DownstreamFile>> DownloadPayslipPdfAsync(Guid payslipId, CancellationToken cancellationToken = default)
         => GetFileAsync(string.Format(MobileApiConstants.Downstream.PayrollPayslipDownload, payslipId), cancellationToken);
+
+    public Task<Result<List<MobileLoan>>> GetMyLoansAsync(CancellationToken cancellationToken)
+        => GetAsync<List<MobileLoan>>(MobileApiConstants.Downstream.PayrollMyLoans, cancellationToken);
+
+    public Task<Result<List<MobileAdvance>>> GetMyAdvancesAsync(CancellationToken cancellationToken)
+        => GetAsync<List<MobileAdvance>>(MobileApiConstants.Downstream.PayrollMyAdvances, cancellationToken);
+
+    public Task<Result<List<MobileTravelAuthorization>>> GetApprovedTripsAsync(CancellationToken cancellationToken)
+        => GetAsync<List<MobileTravelAuthorization>>(MobileApiConstants.Downstream.PayrollApprovedTrips, cancellationToken);
 
     public Task<Result<JsonElement>> GetMyClaimsAsync(CancellationToken cancellationToken = default)
         => GetRawAsync(MobileApiConstants.Downstream.PayrollMyClaims, cancellationToken);

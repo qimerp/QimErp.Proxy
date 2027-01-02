@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace QimErp.Proxy.Mobile.WebApi.Features.Performance;
 
 public static class GetMobileCheckIn
@@ -8,23 +6,28 @@ public static class GetMobileCheckIn
     {
         public Guid Id { get; set; }
     }
-
-    public class Handler(IPerformanceDownstreamClient performanceClient) : IRequestHandler<Query, Result<JsonElement>>
-    {
-        public Task<Result<JsonElement>> Handle(Query request, CancellationToken cancellationToken)
-            => performanceClient.GetCheckInAsync(request.Id, cancellationToken);
-    }
 }
 
 public class GetMobileCheckInEndpoint : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        app.MapGet(MobileApiConstants.Url.PerformanceCheckIn,
-                [Authorize] async (Guid id, ISender sender, CancellationToken cancellationToken) =>
+        app.MapGet(MobileApiConstants.Url.PerformanceCheckIns,
+                [Authorize] async (HttpContext http, int? pageNumber, ISender sender, CancellationToken ct) =>
                 {
+                    MobileResponseHeaders.ApplyNoStore(http.Response);
+                    return (await sender.Send(new MobileCheckIns.Page(pageNumber ?? 1), ct)).ToMobileIResult();
+                })
+            .WithTags(MobileApiConstants.Tags.Performance)
+            .WithName("MobileCheckInHistory")
+            .WithSummary("Mobile ESS my check-ins");
+
+        app.MapGet(MobileApiConstants.Url.PerformanceCheckIn,
+                [Authorize] async (HttpContext http, Guid id, ISender sender, CancellationToken cancellationToken) =>
+                {
+                    MobileResponseHeaders.ApplyNoStore(http.Response);
                     var query = new GetMobileCheckIn.Query { Id = id };
-                    return (await sender.Send(query, cancellationToken)).ToIResult();
+                    return (await sender.Send(query, cancellationToken)).ToMobileIResult();
                 })
             .WithTags(MobileApiConstants.Tags.Performance)
             .WithName("MobilePerformanceCheckIn")

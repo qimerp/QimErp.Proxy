@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace QimErp.Proxy.Mobile.WebApi.Features.Performance;
 
 public static class CreateMobileCheckIn
@@ -8,17 +6,6 @@ public static class CreateMobileCheckIn
     {
         public JsonElement Body { get; set; }
     }
-
-    public class Handler(IPerformanceDownstreamClient performanceClient) : IRequestHandler<Command, Result<JsonElement>>
-    {
-        public Task<Result<JsonElement>> Handle(Command request, CancellationToken cancellationToken)
-        {
-            object body = request.Body.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
-                ? new { }
-                : JsonSerializer.Deserialize<object>(request.Body.GetRawText())!;
-            return performanceClient.CreateCheckInAsync(body, cancellationToken);
-        }
-    }
 }
 
 public class CreateMobileCheckInEndpoint : ICarterModule
@@ -26,12 +13,12 @@ public class CreateMobileCheckInEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.PerformanceCheckIns,
-                [Authorize] async (HttpRequest httpRequest, ISender sender, CancellationToken cancellationToken) =>
+                [Authorize] async (HttpContext http, [FromBody] JsonElement body, ISender sender, CancellationToken ct) =>
                 {
-                    using var doc = await JsonDocument.ParseAsync(httpRequest.Body, cancellationToken: cancellationToken);
-                    var command = new CreateMobileCheckIn.Command { Body = doc.RootElement.Clone() };
-                    return (await sender.Send(command, cancellationToken)).ToIResult();
+                    MobileResponseHeaders.ApplyNoStore(http.Response);
+                    return (await sender.Send(new CreateMobileCheckIn.Command { Body = body }, ct)).ToMobileIResult();
                 })
+            .WithMetadata(new RequestSizeLimitAttribute(32768))
             .WithTags(MobileApiConstants.Tags.Performance)
             .WithName("MobileCreateCheckIn")
             .WithSummary("Mobile ESS submit a check-in");

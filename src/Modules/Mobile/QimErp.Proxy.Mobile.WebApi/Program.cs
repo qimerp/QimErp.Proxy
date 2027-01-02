@@ -1,6 +1,8 @@
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Polly;
+using QimErp.Proxy.Mobile.WebApi.Features.SpeakUp;
 using QimErp.Proxy.Shared.Http;
 using QimErp.Shared.Common.ExceptionHandlers;
 using QimErp.Shared.Common.Security;
@@ -41,7 +43,13 @@ builder.Services.ConfigureHttpClientDefaults(http =>
         options.Retry.ShouldHandle = args =>
         {
             var request = args.Context.GetRequestMessage() ?? args.Outcome.Result?.RequestMessage;
-            return DownstreamRetryPolicy.IsRetryable(request)
+            if (request?.RequestUri?.AbsolutePath.StartsWith("/api/governance/", StringComparison.OrdinalIgnoreCase) == true)
+                return ValueTask.FromResult(false);
+            var refused = args.Outcome.Exception?.GetBaseException() is SocketException
+                { SocketErrorCode: SocketError.ConnectionRefused };
+            var learningPost = request?.Method == HttpMethod.Post &&
+                request.RequestUri?.AbsolutePath.StartsWith("/api/hr/learning/", StringComparison.OrdinalIgnoreCase) == true;
+            return !refused && !learningPost && DownstreamRetryPolicy.IsRetryable(request)
                 ? shouldRetry(args)
                 : ValueTask.FromResult(false);
         };
@@ -59,6 +67,7 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
     {
+        MobileResponseHeaders.ApplyNoStore(context.HttpContext.Response);
         if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
         {
             context.HttpContext.Response.Headers.RetryAfter =
@@ -111,11 +120,13 @@ foreach (var descriptor in proxyUnusedServices)
     builder.Services.Remove(descriptor);
 }
 
+builder.Services.AddMobileAnonymousSpeakUp();
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseSwaggerDocumentation(title, version);
 app.UseRouting();
+app.UseMobileAnonymousSpeakUp();
 app.UseAnonymousRequestTelemetry();
 app.UseSerilogRequestLogging(AnonymousRequestTelemetry.ConfigureRequestLogging);
 app.UseAppSecurity(configuration);

@@ -33,8 +33,11 @@ public class RefreshMobileEndpoint : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         app.MapPost(MobileApiConstants.Url.AuthRefresh,
-                [AllowAnonymous] async ([FromBody] RefreshMobile.Command command, ISender sender, CancellationToken cancellationToken) =>
-                    (await sender.Send(command, cancellationToken)).ToIResult())
+                [AllowAnonymous] async (HttpContext context, [FromBody] RefreshMobile.Command command, ISender sender, CancellationToken cancellationToken) =>
+                {
+                    MobileResponseHeaders.ApplyNoStore(context.Response);
+                    return (await sender.Send(command, cancellationToken)).ToMobileIResult();
+                })
             .RequireRateLimiting(MobileApiConstants.RateLimiting.AnonymousAuthPolicy)
             .WithTags(MobileApiConstants.Tags.Auth)
             .WithName("MobileRefresh")

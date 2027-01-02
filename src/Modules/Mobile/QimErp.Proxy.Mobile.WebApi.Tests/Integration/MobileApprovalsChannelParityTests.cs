@@ -273,6 +273,57 @@ public class MobileApprovalsChannelParityTests(MobileInMemoryWebAppFactory facto
         downstreamCalls.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Delegations_read_only_for_scoped_principal_and_omit_sensitive_fields(bool foreign)
+    {
+        var self = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var calls = new List<(HttpMethod Method, string Path, string? Company)>();
+        using var client = CreateClient((request, _) =>
+        {
+            var path = request.RequestUri!.PathAndQuery;
+            calls.Add((request.Method, path, request.Headers.TryGetValues("X-Company-Id", out var values)
+                ? values.SingleOrDefault() : null));
+            if (path == "/api/hr/employees/me" || path == $"/api/hr/employees/{self:D}")
+                return JsonOk(JsonSerializer.Serialize(new { isSuccess = true, data = new { id = self } }));
+            if (path != "/api/workflow/delegations") return new HttpResponseMessage(HttpStatusCode.NotFound);
+            return JsonOk(JsonSerializer.Serialize(new { data = new[] { new {
+                id = Guid.NewGuid(), principalEmployeeId = foreign ? other : self,
+                substituteEmployeeId = Guid.NewGuid(), substituteName = "Colleague",
+                reason = "sensitive", substitutePhotoUrl = "private", startDate = "2027-01-10",
+                endDate = "2027-01-18", status = "Scheduled", modules = new[] { "HR" },
+                dailySummary = false, stepsHandled = 0
+            } } }));
+        });
+        client.DefaultRequestHeaders.Authorization = MobileTestAuth.Bearer(
+            companyScope: "list", companyIds: CompanyA, defaultCompanyId: CompanyA);
+        var route = MobileApiConstants.Url.ApprovalDelegations;
+        using var invalid = await client.GetAsync(route + "?principalEmployeeId=" + other);
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        calls.Should().BeEmpty();
+        using var response = await client.GetAsync(route);
+        response.Headers.CacheControl?.NoStore.Should().BeTrue();
+        calls.Should().HaveCount(3);
+        calls.All(c => c.Method == HttpMethod.Get && c.Company == CompanyA).Should().BeTrue();
+        response.StatusCode.Should().Be(foreign ? HttpStatusCode.Forbidden : HttpStatusCode.OK);
+        var json = await response.Content.ReadAsStringAsync();
+        json.Should().NotContain("sensitive").And.NotContain("substitutePhotoUrl")
+            .And.NotContain("principalEmployeeId").And.NotContain("substituteEmployeeId");
+        if (foreign)
+        {
+            json.Should().NotContain("Colleague");
+            return;
+        }
+        using var result = JsonDocument.Parse(json);
+        var row = result.RootElement.GetProperty("data")[0];
+        row.GetProperty("substituteName").GetString().Should().Be("Colleague");
+        row.GetProperty("modules")[0].GetString().Should().Be("HR");
+        row.GetProperty("dailySummary").GetBoolean().Should().BeFalse();
+        row.GetProperty("stepsHandled").GetInt32().Should().Be(0);
+    }
+
     private static Task<HttpResponseMessage> PostDecisionAsync(HttpClient client, string url, string json, string? idempotencyKey)
     {
         var req = new HttpRequestMessage(HttpMethod.Post, url)

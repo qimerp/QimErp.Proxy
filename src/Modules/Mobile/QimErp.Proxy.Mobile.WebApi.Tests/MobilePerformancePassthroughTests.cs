@@ -50,27 +50,53 @@ public class MobilePerformancePassthroughTests
     }
 
     [Fact]
-    public async Task ReviewsPage_forwards_body()
+    public async Task ReviewsPage_binds_the_current_employee_and_preserves_paging()
     {
+        var employeeId = Guid.NewGuid();
+        var current = new Mock<ICurrentEmployeeResolver>();
+        current.Setup(x => x.ResolveAsync(It.IsAny<CancellationToken>())).ReturnsAsync((Guid?)employeeId);
         var performance = new Mock<IPerformanceDownstreamClient>();
+        JsonElement sent = default;
         performance.Setup(x => x.GetReviewsPageAsync(It.IsAny<object>(), It.IsAny<CancellationToken>()))
+            .Callback<object, CancellationToken>((body, _) => sent = JsonSerializer.SerializeToElement(body))
             .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{"items":[],"totalCount":0}""").RootElement));
-
-        var handler = new GetMobileReviewsPage.Handler(performance.Object);
+        var handler = new GetMobileReviewsPage.Handler(performance.Object, current.Object);
+        using var input = JsonDocument.Parse("""
+            {"pageNumber":2,"pageSize":10,"employeeId":"other","EmployeeID":"other",
+             "reviewerEmployeeId":"other","tenantId":"other","companyId":"other","status":"Completed"}
+            """);
 
         var result = await handler.Handle(
-            new GetMobileReviewsPage.Command
-            {
-                Body = JsonDocument.Parse("""{"pageNumber":1,"pageSize":50,"reviewerEmployeeId":"m1"}""").RootElement
-            },
-            CancellationToken.None);
+            new GetMobileReviewsPage.Command { Body = input.RootElement }, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        performance.Verify(
-            x => x.GetReviewsPageAsync(
-                It.Is<object>(b => b.ToString()!.Contains("reviewerEmployeeId")),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
+        sent.EnumerateObject().Select(p => p.Name).Should()
+            .BeEquivalentTo(new[] { "employeeId", "pageNumber", "pageSize", "status" });
+        sent.GetProperty("employeeId").GetGuid().Should().Be(employeeId);
+        sent.GetProperty("pageNumber").GetInt32().Should().Be(2);
+        sent.GetProperty("pageSize").GetInt32().Should().Be(10);
+        sent.GetProperty("status").GetString().Should().Be("Completed");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReviewsPage_never_queries_without_a_resolved_employee(bool empty)
+    {
+        var performance = new Mock<IPerformanceDownstreamClient>(MockBehavior.Strict);
+        var current = new Mock<ICurrentEmployeeResolver>();
+        current.Setup(x => x.ResolveAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(empty ? Guid.Empty : (Guid?)null);
+        var handler = new GetMobileReviewsPage.Handler(performance.Object, current.Object);
+
+        var result = await handler.Handle(new GetMobileReviewsPage.Command
+        {
+            Body = JsonSerializer.SerializeToElement(new { employeeId = Guid.NewGuid() })
+        }, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Code.Should().Be("400");
+        performance.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -81,18 +107,98 @@ public class MobilePerformancePassthroughTests
         var reviewerId = Guid.NewGuid();
         currentUser.Setup(x => x.ResolveAsync(It.IsAny<CancellationToken>())).ReturnsAsync((Guid?)reviewerId);
         performance.Setup(x => x.GetTeamReviewsAsync(reviewerId, It.IsAny<object>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{"items":[]}""").RootElement));
+            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{"items":[],"totalCount":0}""").RootElement));
 
         var handler = new GetMobileTeamReviews.Handler(performance.Object, currentUser.Object);
 
         var result = await handler.Handle(
-            new GetMobileTeamReviews.Command { Body = JsonDocument.Parse("""{}""").RootElement },
+            new GetMobileTeamReviews.Command { Company = Guid.NewGuid(), Body = JsonDocument.Parse("""{}""").RootElement },
             CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         performance.Verify(
             x => x.GetTeamReviewsAsync(reviewerId, It.IsAny<object>(), It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Theory]
+    [InlineData("ok")]
+    [InlineData("reviewer")]
+    [InlineData("company")]
+    [InlineData("filter")]
+    public async Task Team_reviews_minimize_queue_and_verify_the_assignee_and_company(string mode)
+    {
+        var company = Guid.NewGuid();
+        var reviewer = Guid.NewGuid();
+        var current = new Mock<ICurrentEmployeeResolver>();
+        current.Setup(x => x.ResolveAsync(It.IsAny<CancellationToken>())).ReturnsAsync((Guid?)reviewer);
+        var client = new Mock<IPerformanceDownstreamClient>();
+        var row = new {
+            id = Guid.NewGuid(), employeeId = Guid.NewGuid(), employeeName = "Name",
+            companyId = mode == "company" ? Guid.NewGuid() : company,
+            reviewerEmployeeId = mode == "reviewer" ? Guid.NewGuid() : reviewer,
+            employeeEmail = "private", selfRating = 3
+        };
+        client.Setup(x => x.GetTeamReviewsAsync(reviewer, It.IsAny<object>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.WithSuccess(JsonSerializer.SerializeToElement(new { items = new[] {row}, totalCount = 1 })));
+        var query = new GetMobileTeamReviews.Command {
+            Company = company, Body = JsonSerializer.SerializeToElement(mode == "filter" ? (object)new { employeeId = "other" } : new {})
+        };
+        var result = await new GetMobileTeamReviews.Handler(client.Object, current.Object).Handle(query, CancellationToken.None);
+        if (mode == "ok")
+        {
+            result.IsSuccess.Should().BeTrue();
+            result.Data.GetRawText().Should().Contain("Name").And.NotContain("private").And.NotContain("selfRating");
+        }
+        else if (mode == "company")
+        {
+            result.IsSuccess.Should().BeTrue();
+            result.Data.GetProperty("items").GetArrayLength().Should().Be(0);
+            result.Data.GetProperty("totalCount").GetInt32().Should().Be(0);
+        }
+        else
+        {
+            result.IsFailure.Should().BeTrue();
+            result.Code.Should().Be(mode == "filter" ? "400" : "403");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Team_reviews_scope_totals_and_page_after_combining_source_pages(bool paged)
+    {
+        var reviewer = Guid.NewGuid();
+        var company = Guid.NewGuid();
+        var current = new Mock<ICurrentEmployeeResolver>();
+        current.Setup(x => x.ResolveAsync(It.IsAny<CancellationToken>())).ReturnsAsync((Guid?)reviewer);
+        var client = new Mock<IPerformanceDownstreamClient>();
+        var rows = Enumerable.Range(0, 104).Select(i => new {
+            id = Guid.NewGuid(), employeeId = Guid.NewGuid(), reviewerEmployeeId = reviewer,
+            companyId = i == 0 ? (Guid?)null : i == 1 ? Guid.NewGuid() : company,
+            employeeName = i < 2 ? "private" : "name-" + i
+        }).ToArray();
+        client.Setup(x => x.GetTeamReviewsAsync(reviewer, It.IsAny<object>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid _, object body, CancellationToken token) =>
+            {
+                var query = JsonSerializer.SerializeToElement(body);
+                var number = query.GetProperty("pageNumber").GetInt32();
+                return Result.WithSuccess(JsonSerializer.SerializeToElement(new {
+                    items = rows.Skip((number - 1) * 100).Take(100), totalCount = rows.Length
+                }));
+            });
+        var command = new GetMobileTeamReviews.Command {
+            Company = company,
+            Body = JsonSerializer.SerializeToElement(paged ? (object)new { pageNumber = 2, pageSize = 100 } : new {})
+        };
+        var result = await new GetMobileTeamReviews.Handler(client.Object, current.Object).Handle(command, default);
+        result.IsSuccess.Should().BeTrue();
+        result.Data.GetProperty("totalCount").GetInt32().Should().Be(102);
+        var items = result.Data.GetProperty("items");
+        items.GetArrayLength().Should().Be(paged ? 2 : 102);
+        items[0].GetProperty("id").GetGuid().Should().Be(rows[paged ? 102 : 2].id);
+        result.Data.GetRawText().Should().NotContain("private");
+        client.Verify(x => x.GetTeamReviewsAsync(reviewer, It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]
@@ -180,13 +286,10 @@ public class MobilePerformancePassthroughTests
     {
         var performance = new Mock<IPerformanceDownstreamClient>();
         var planId = Guid.NewGuid();
-        var checkInId = Guid.NewGuid();
         var feedbackId = Guid.NewGuid();
         var devPlanId = Guid.NewGuid();
 
         performance.Setup(x => x.GetAppraisalPlanAsync(planId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{}""").RootElement));
-        performance.Setup(x => x.GetCheckInAsync(checkInId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{}""").RootElement));
         performance.Setup(x => x.GetFeedback360Async(feedbackId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{}""").RootElement));
@@ -194,13 +297,10 @@ public class MobilePerformancePassthroughTests
             .ReturnsAsync(Result.WithSuccess(JsonDocument.Parse("""{}""").RootElement));
 
         var appraisalHandler = new GetMobileAppraisalPlan.Handler(performance.Object);
-        var checkInHandler = new GetMobileCheckIn.Handler(performance.Object);
         var feedbackHandler = new GetMobileFeedback360.Handler(performance.Object);
         var devPlanHandler = new GetMobileDevelopmentPlan.Handler(performance.Object);
 
         (await appraisalHandler.Handle(new GetMobileAppraisalPlan.Query { Id = planId }, CancellationToken.None))
-            .IsSuccess.Should().BeTrue();
-        (await checkInHandler.Handle(new GetMobileCheckIn.Query { Id = checkInId }, CancellationToken.None))
             .IsSuccess.Should().BeTrue();
         (await feedbackHandler.Handle(new GetMobileFeedback360.Query { Id = feedbackId }, CancellationToken.None))
             .IsSuccess.Should().BeTrue();
@@ -208,7 +308,6 @@ public class MobilePerformancePassthroughTests
             .IsSuccess.Should().BeTrue();
 
         performance.Verify(x => x.GetAppraisalPlanAsync(planId, It.IsAny<CancellationToken>()), Times.Once);
-        performance.Verify(x => x.GetCheckInAsync(checkInId, It.IsAny<CancellationToken>()), Times.Once);
         performance.Verify(x => x.GetFeedback360Async(feedbackId, It.IsAny<CancellationToken>()), Times.Once);
         performance.Verify(x => x.GetDevelopmentPlanAsync(devPlanId, It.IsAny<CancellationToken>()), Times.Once);
     }

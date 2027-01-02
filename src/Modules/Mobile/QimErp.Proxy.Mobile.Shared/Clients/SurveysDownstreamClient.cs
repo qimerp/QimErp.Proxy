@@ -2,6 +2,7 @@ namespace QimErp.Proxy.Mobile.Shared.Clients;
 
 public interface ISurveysDownstreamClient
 {
+    Task<Result<JsonElement>> GetDefinitionAsync(Guid surveyId, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetMyResponsesPageAsync(object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> GetAvailablePageAsync(object body, CancellationToken cancellationToken = default);
     Task<Result<JsonElement>> StartResponseAsync(object body, CancellationToken cancellationToken = default);
@@ -18,6 +19,9 @@ public sealed class SurveysDownstreamClient(
     : DownstreamHttpClientBase(httpClientFactory, httpContextAccessor, logger), ISurveysDownstreamClient
 {
     protected override string ClientName => DownstreamClientNames.Surveys;
+
+    public Task<Result<JsonElement>> GetDefinitionAsync(Guid surveyId, CancellationToken cancellationToken = default)
+        => GetRawAsync($"api/hr/surveys/{surveyId:D}", cancellationToken);
 
     public Task<Result<JsonElement>> GetMyResponsesPageAsync(object body, CancellationToken cancellationToken = default)
         => PostRawAsync(MobileApiConstants.Downstream.SurveysMyResponsesPage, body, cancellationToken);
