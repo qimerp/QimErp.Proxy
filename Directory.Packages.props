@@ -16,7 +16,7 @@
     <PackageVersion Include="QimErp.Shared.Common" Version="4.21.0-tier23.1" />
     <PackageVersion Include="QFace.Sdk.Logging" Version="1.0.7-standards.2" />
     <PackageVersion Include="QFace.Sdk.RedisCache" Version="1.0.8-tier23.1" />
-    <PackageVersion Include="QFace.Sdk.Temporal" Version="1.0.18-tier23.1" />
+    <PackageVersion Include="QFace.Sdk.Temporal" Version="1.0.20-temporal.1" />
     <PackageVersion Include="Serilog.AspNetCore" Version="8.0.0" />
     <PackageVersion Include="xunit" Version="2.9.2" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="2.8.2" />
